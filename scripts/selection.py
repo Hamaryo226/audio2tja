@@ -3,6 +3,7 @@
 from itertools import groupby
 
 import hands
+import planning
 import director
 import coach
 import nuance
@@ -211,7 +212,10 @@ def select(
                 ]
                 for i, left in enumerate(groups[-1])
             ]
-            transitions.append(np.array(costs))
+            costs = np.array(costs)
+            if target.get("plan_seams"):
+                costs += planning.crossings(groups[-1], keys, proposals, bars)
+            transitions.append(costs)
         groups.append(keys)
     lengths = np.array([b - a for a, b in spans])
     path = best_path(np.array(scores) * lengths[:, None] / lengths.mean(), transitions)

@@ -58,6 +58,15 @@ def records(left, right, legacy=False):
             decision = info["arrangement"].get("rhythm_comparison", {})
             local = decision.get("local", {}).get(c, {})
             row[name + "_rhythm"] = decision.get("choice")
+            plan = decision.get("planning", {})
+            row[name + "_phrase_selected"] = plan.get("selected")
+            row[name + "_phrase_reasons"] = " / ".join(plan.get("reasons", []))
+            if plan.get("selected"):
+                detail = plan["courses"].get(c, {})
+            else:
+                detail = {}
+            for key in ("timing_bars", "voicing_bars"):
+                row[name + "_phrase_" + key] = " ".join(map(str, detail.get(key, [])))
             row[name + "_whole_reasons"] = " / ".join(decision.get("reasons", []))
             row[name + "_recovered_bars"] = " ".join(
                 map(str, sorted({r["bar"] for r in local.get("accepted", [])}))

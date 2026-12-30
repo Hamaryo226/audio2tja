@@ -236,12 +236,27 @@ function rhythmReview(){
   accent:'強い発音',boundary:'小節頭',unsupported:'音の裏付け不足',weak_addition:'弱い追加音',
   thinning:'休符化の根拠不足',support:'発音の改善が小さい',spacing:'大音符・連打との間隔',run:'複合の偏り',
   peak_1:'1秒の集中',peak_2:'2秒の集中',peak_4:'4秒の集中',peak_effort:'局所負荷',sustained:'高負荷の継続',empty:'音符数不足'};
- const reasons=r.reasons.map(value=>{const parts=value.split(' ');return (parts.length>1?tr(parts[0])+'の':'')+(why[parts.at(-1)]||value)});
- const label=r.choice==='proposed'?'再構成案を全曲採用':accepted.length?'一部採用・'+new Set(accepted.map(x=>x.bar)).size+'小節':'従来案を維持';
+ const plan=r.planning, detail=plan?.courses[course];
+ const chosen=plan?.selected;
+ const timing=chosen?detail?.timing_bars||[]:[],voicing=chosen?detail?.voicing_bars||[]:[];
+ const terms={...why,no_gain:'総合コストの改善なし',opening:'反復の入り',return:'反復率',missed:'未採用の強い発音',
+  weak:'根拠の弱い打点',bridges:'補助打',max16:'最長16分',peak4:'最密4秒',112:'ドドカ',212:'カドカ',222:'カカカ'};
+ const explain=values=>values.map(value=>{const parts=value.split(' ');return (parts.length>1?tr(parts[0])+'の':'')+(terms[parts.at(-1)]||value)}).join('、');
+ const label=chosen?(timing.length?'フレーズ案・打点変更あり':voicing.length?'フレーズ案・配色のみ':'このコースは従来と同じ'):
+  r.choice==='proposed'?'再構成案を全曲採用':accepted.length?'一部採用・'+new Set(accepted.map(x=>x.bar)).size+'小節':'従来案を維持';
  text('rhythmLabel',label);
- text('rhythmWhy',reasons.length?'全曲採用を見送った理由　'+reasons.join('、'):'全曲の比較結果から再構成案を選択しました。');
- text('rhythmCost','総合コスト（低いほど良好）　従来 '+r.stable+'　再構成 '+r.proposed+'　最終 '+r.final);
+ if(plan){
+  const message=chosen?'従来方式から打点を変更した小節 '+timing.length+'、配色・大小だけを変更した小節 '+voicing.length:
+   'フレーズ案の見送り　'+explain(plan.reasons);
+  text('rhythmWhy',message+'。初回の再構成案の見送り　'+explain(plan.classic_reasons));
+  text('rhythmCost','総合コスト（低いほど良好）　従来方式 '+plan.classic+'　フレーズ案 '+plan.phrase+'　最終 '+r.final);
+ }else{
+  text('rhythmWhy',r.reasons.length?'全曲採用を見送った理由　'+explain(r.reasons):'全曲の比較結果から再構成案を選択しました。');
+  text('rhythmCost','総合コスト（低いほど良好）　従来 '+r.stable+'　再構成 '+r.proposed+'　最終 '+r.final);
+ }
  const sel=$('rhythmList');sel.replaceChildren();
+ for(const i of timing)sel.add(new Option('打点の変更　'+i+'小節',i));
+ for(const i of voicing)sel.add(new Option('配色・大小の変更　'+i+'小節',i));
  const slots=xs=>xs.map(k=>k+1).join('・')+'枠目';
  for(const x of accepted){
   const change=[x.added.length?'追加 '+slots(x.added):'',x.removed.length?'休符 '+slots(x.removed):''].filter(Boolean).join('　');

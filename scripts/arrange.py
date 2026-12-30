@@ -14,6 +14,7 @@ import expression
 import hands
 import listening
 import phrases
+import planning
 import motifs
 import phrase_color
 import numpy as np
@@ -537,6 +538,7 @@ def arrange_all(
     feedback=None,
     replan=True,
     final_context=None,
+    planned_calls=None,
 ):
     hot = np.array([any(a <= i < b for a, b in ranges) for i in range(len(bars))])
     sustains, occupied = find_rolls(f, bars, hot)
@@ -732,6 +734,19 @@ def arrange_all(
                     if bias < -0.5 or bias >= 0.25:
                         voiced[i, 0] = str((1 if bias < 0 else 2) + 2 * (voiced[i, 0] in "34"))
                 proposals.append(voiced)
+            if planned_calls is not None and guide and guide.population_weight:
+                target["plan_seams"] = True
+                protected = set(guide.approved) | {j for group in hooks for a in group for j in (a, a + 1)}
+                choices = planning.palette(proposals)
+                pool = [
+                    planning.compose(
+                        seed, choices, bars, alt, previous, proposal_evidence, course_links,
+                        blocks, protected, spans, similarities, planned_calls[name],
+                    )
+                    for seed, alt in zip(proposals, alternatives)
+                ]
+                proposals = [draft for draft, _ in pool]
+                ranking["planning"] = {key: info for key, (_, info) in zip(selection.NAMES, pool)}
             log = []
             events = selection.select(
                 proposals,

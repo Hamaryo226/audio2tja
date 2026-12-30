@@ -91,6 +91,30 @@ class Upgrade(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make("badpolicy", rhythm_policy="invalid")
 
+    def test_phrase_planner_runs_before_ranking_only_after_rejection(self):
+        import planning
+        classic = self.make("classic", planning="classic", candidates=3)
+        self.assertNotIn("planning", classic["arrangement"]["rhythm_comparison"])
+        compare_whole = listening.compare
+
+        def decline(a, b):
+            result = compare_whole(a, b)
+            result.update(choice="stable", whole_choice="stable", reasons=["score"])
+            return result
+
+        with patch.object(listening, "compare", side_effect=decline), patch.object(
+            planning, "compose", wraps=planning.compose
+        ) as compose:
+            generated = self.make("phrase", cache="require", candidates=3)
+            self.assertEqual(compose.call_count, 6)
+            decision = generated["arrangement"]["rhythm_comparison"]["planning"]
+            self.assertFalse(decision["selected"])
+            self.assertIn("score", decision["reasons"])
+            self.assertEqual(set(decision["courses"]), {"Oni", "Edit"})
+            self.assertEqual(classic["audio_cache"]["features"], generated["audio_cache"]["features"])
+        with self.assertRaises(ValueError):
+            self.make("bad", planning="invalid")
+
     def test_cache_hit_matches_fresh_and_can_change_grid(self):
         a = self.make("a", bpm=150)
         with patch.object(audio_cache, "extract", side_effect=AssertionError):

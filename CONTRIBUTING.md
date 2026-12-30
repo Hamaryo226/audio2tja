@@ -25,6 +25,7 @@ python -X utf8 examples/demo.py -o output/demo
 | [scripts/listening.py](scripts/listening.py)・[scripts/phrases.py](scripts/phrases.py) | 打点ごとの根拠と長いフレーズの再登場 |
 | [scripts/ab.py](scripts/ab.py)・[scripts/duels.py](scripts/duels.py) | 区間ごとの試聴と選好学習 |
 | [scripts/arrange.py](scripts/arrange.py)・[scripts/phrasing.py](scripts/phrasing.py) | 候補の作成と選択、リズムと配色 |
+| [scripts/planning.py](scripts/planning.py)・[scripts/rhythm.py](scripts/rhythm.py) | 採点前の運手と反復、仕上げ後の比較と部分採用 |
 | [scripts/triple_color.py](scripts/triple_color.py)・[scripts/hand_balance.py](scripts/hand_balance.py)・[scripts/peaks.py](scripts/peaks.py) | 3打の配色と運手、局所的な難所 |
 | [scripts/catalog](scripts/catalog) | 手元のTJAから統計を作る処理 |
 | [assets/review.html](assets/review.html) | 試聴・評価ページのテンプレート |

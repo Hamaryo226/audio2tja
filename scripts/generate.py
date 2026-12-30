@@ -220,6 +220,7 @@ def generate(
     collection="auto",
     cache="auto",
     rhythm_policy="auto",
+    planning="phrase",
 ):
     path = Path(path).resolve(strict=True)
     if not path.is_file():
@@ -239,6 +240,8 @@ def generate(
         raise ValueError("候補数は3または6で指定してください")
     if rhythm_policy not in ("auto", "whole"):
         raise ValueError("音取りの選択方式が不正です")
+    if planning not in ("phrase", "classic"):
+        raise ValueError("候補の作成方式が不正です")
     if edit_style not in direction.EDIT_STYLES or (
         edit_style != "auto"
         and course not in ("pair", "Edit")
@@ -309,6 +312,7 @@ def generate(
                 collection,
                 cache,
                 rhythm_policy,
+                planning,
             )
     settings = reference_source.resolve(knowledge, reference_dir, player, collection)
     audio, rate = decode(path)
@@ -355,9 +359,7 @@ def generate(
         feedback=regions.for_audio(settings.regions, path, bars, meter, targets),
     )
 
-    contexts = {}
-
-    def arrange(grid_bars, replan):
+    def arrange(grid_bars, replan, contexts=None, planned_calls=None):
         plan = {}
         charts = arrange_all(
             f,
@@ -373,7 +375,8 @@ def generate(
             edit_style,
             similarities,
             replan=replan,
-            final_context=contexts if not replan else None,
+            planned_calls=planned_calls,
+            final_context=contexts,
             **shared,
         )
         return charts, plan
@@ -384,15 +387,41 @@ def generate(
         and any(c in ("Edit", "Oni") and targets[c] >= 6 for c in sequence)
     )
     unchanged_bars = copy.deepcopy(bars) if compare_rhythm else None
+    original_grid = copy.deepcopy(bars) if compare_rhythm and planning == "phrase" else None
     charts, plan = arrange(bars, True)
     if unchanged_bars is not None:
-        stable, other = arrange(unchanged_bars, False)
+        contexts = {}
+        stable, other = arrange(unchanged_bars, False, contexts)
         verdict = listening.compare(stable, charts)
-        verdict["policy"] = rhythm_policy
         if verdict["choice"] == "stable":
+            proposal = charts
+            trial = None
+            if original_grid is not None and contexts:
+                # Build an independent slate on the original beat grid. The other
+                # two passes may already have promoted individual bars to 48 slots.
+                fresh_context = {}
+                calls = {
+                    c: rhythm.calls(rhythm.events(stable[c][0]), unchanged_bars, similarities)
+                    for c in contexts
+                }
+                fresh, draft = arrange(original_grid, False, fresh_context, calls)
+                trial = listening.compare(stable, fresh)
             if rhythm_policy == "auto":
-                rhythm.combine(stable, charts, contexts, unchanged_bars, typical, similarities, verdict)
+                rhythm.combine(stable, proposal, contexts, unchanged_bars, typical, similarities, verdict)
             charts, plan, bars = stable, other, unchanged_bars
+            if trial is not None:
+                if rhythm_policy == "auto" and trial["choice"] == "proposed":
+                    rhythm.combine(
+                        fresh, proposal, fresh_context, original_grid, typical, similarities, trial
+                    )
+                decision = rhythm.evaluate_plan(
+                    stable, fresh, verdict, trial, unchanged_bars, original_grid, similarities
+                )
+                if decision["selected"]:
+                    charts, plan, bars, verdict = fresh, draft, original_grid, trial
+                verdict["planning"] = decision
+        verdict["policy"] = rhythm_policy
+        verdict["planning_mode"] = planning
         plan["rhythm_comparison"] = verdict
     if course == "pair":
         charts = {c: charts[c] for c in ("Oni", "Edit")}
@@ -686,6 +715,10 @@ def main():
         "--reference-dir", help="Build statistics from this TJA folder, or off to skip local updates"
     )
     arg.add_argument("--candidates", type=int, choices=(3, 6), default=6)
+    arg.add_argument(
+        "--planning", choices=("phrase", "classic"), default="phrase",
+        help="Try a hand-aware phrase plan if the first reconstruction is rejected",
+    )
     arg.add_argument("--review", action="store_true", help="Write a local interactive chart inspector")
     arg.add_argument(
         "--rhythm-policy",
@@ -756,6 +789,7 @@ def main():
             review=args.review,
             cache=args.cache,
             rhythm_policy=args.rhythm_policy,
+            planning=args.planning,
         )
         if args.audio.is_dir():
             if args.title is not None:
@@ -770,6 +804,8 @@ def main():
     rhythm_info = info["arrangement"].get("rhythm_comparison")
     if rhythm_info:
         print("Rhythm", rhythm_info["choice"], " / ".join(rhythm_info["reasons"]))
+        if decision := rhythm_info.get("planning"):
+            print("Phrase plan", "selected" if decision["selected"] else " / ".join(decision["reasons"]))
     kb = info["knowledge"]
     if "collection" in kb:
         print("Collection", kb["collection"]["mode"], kb["collection"].get("charts", 0))

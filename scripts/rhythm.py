@@ -13,6 +13,7 @@ import peaks
 import listening
 import hand_balance
 from arrange import measure
+from planning import calls, shape
 
 
 def events(rows):
@@ -150,26 +151,6 @@ def passage(number, row, other, proof, held, shared):
     )
 
 
-def shape(notes, bars):
-    """Measure cross-bar maximal sixteenth runs, including positions on promoted grids."""
-    counts = Counter()
-    longest = 0
-    prev = -50
-    run = ""
-    for (i, k), v in notes.items():
-        tick = i * 48 + k * 48 // bars[i].division
-        if tick - prev != 3:
-            if len(run) == 3:
-                counts[run] += 1
-            run = ""
-        run += "1" if v in "13" else "2"
-        longest = max(longest, len(run))
-        prev = tick
-    if len(run) == 3:
-        counts[run] += 1
-    return longest, counts
-
-
 def proposals(a, b):
     """Adjacent displacements travel together. Independent beats can be rescued separately."""
     if len(a) != len(b) or any(c in "56789" for c in a + b):
@@ -208,21 +189,9 @@ def recover(
         masks[i].add(k)
     # Keep matching openings of calls with different endings on the same grid.
     if similarity is not None:
-        starts = [
-            tuple(
-                (k * 48 // len(r), v in "13")
-                for k, v in enumerate(r)
-                if k * 2 < len(r) and v in "1234"
-            )
-            for r in rows
-        ]
-        for i, opening in enumerate(starts):
-            if len(opening) < 2:
-                continue
-            for j in range(max(0, i - 16), i):
-                if opening == starts[j] and similarity[i, j] >= 0.8:
-                    for m in (i, j):
-                        masks[m].update(range(len(rows[m]) // 2))
+        for pair in calls(events(rows), bars, similarity):
+            for m in pair:
+                masks[m].update(range(len(rows[m]) // 2))
     for field in ("changes", "contrast_accents"):
         for i, k in stats.get("movement", {}).get(field, []):
             masks[i - 1].add(k)
@@ -369,6 +338,87 @@ def refresh_history(notes, bars, stats):
         entry["total"] = sum(final_counts.values())
         entry["before"] = (before_ddk if key == "ddk" else before_balance)[code]
         entry["after"] = final_counts[code]
+
+
+def changed_bars(left, right):
+    """Separate timing changes from voicing-only edits on equivalent grids."""
+
+    def attacks(row):
+        return {k * 48 // len(row): c for k, c in enumerate(row) if c in "1234"}
+
+    timing, colors = [], []
+    for i, (a, b) in enumerate(zip(left, right, strict=True), 1):
+        x, y = attacks(a), attacks(b)
+        if x.keys() != y.keys():
+            timing.append(i)
+        elif x != y:
+            colors.append(i)
+    return timing, colors
+
+
+def evaluate_plan(stable, fresh, original, trial, bars, fresh_bars, similarity):
+    """Compare both finished outputs, including anything the local pass recovered."""
+    reasons = list(trial["reasons"])
+    if trial["final"] >= original["final"]:
+        reasons.append("no_gain")
+    details = {}
+    for course in trial["courses"]:
+        a, b = stable[course][2], fresh[course][2]
+        pool = b["arrangements"].get("planning", {})
+        timing, colors = changed_bars(stable[course][0], fresh[course][0])
+        details[course] = dict(
+            timing_bars=timing,
+            voicing_bars=colors,
+            tested=sum(x["tested"] for x in pool.values()),
+            changes=dict(
+                Counter(r["reason"] for x in pool.values() for r in x["changes"])
+            ),
+            locked_beats=sum(x["locked_beats"] for x in pool.values()),
+        )
+
+        def check(violation, key):
+            if violation:
+                reasons.append(course + " " + key)
+
+        for key in ("weak", "missed"):
+            check(b["alignment"][key] > a["alignment"][key], key)
+        for key in ("bridges", "max16", "peak4"):
+            check(b[key] > a[key], key)
+        check(
+            b["without_rest"]["seconds"] > a["without_rest"]["seconds"] + 0.375, "rest"
+        )
+        check((b["repeated_bar_pct"] or 0) < (a["repeated_bar_pct"] or 0), "return")
+        for kind, old in a["sticking"].items():
+            new = b["sticking"][kind]
+            check(
+                new["pressure"] > old["pressure"]
+                or sum(new["rapid_moves"]) > sum(old["rapid_moves"]),
+                kind,
+            )
+        for pattern in ("112", "212", "222"):
+            counts = [s["vocabulary"]["short_patterns"].get(pattern, 0) for s in (a, b)]
+            check(counts[1] > counts[0], pattern)
+        if stable[course][0] != fresh[course][0]:
+            before, after = events(stable[course][0]), events(fresh[course][0])
+            check(
+                not calls(before, bars, similarity)
+                <= calls(after, fresh_bars, similarity),
+                "opening",
+            )
+            old = performance(before, bars)[0]
+            new = performance(after, fresh_bars)[0]
+            for width in ("1", "2", "4"):
+                check(new["moves"][width] > old["moves"][width], "peak_" + width)
+            check(new["busy_seconds"] > old["busy_seconds"], "sustained")
+    return dict(
+        selected=not reasons,
+        reasons=list(dict.fromkeys(reasons)),
+        classic=original["final"],
+        classic_reasons=original["reasons"],
+        classic_choice=original["choice"],
+        phrase=trial["final"],
+        courses=details,
+    )
 
 
 def combine(stable, proposed, contexts, bars, bpm, similarity, verdict):
