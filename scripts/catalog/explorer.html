@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>太鼓譜面の配置辞典 ｜ 参考@@total@@曲</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f3ef;color:#18323a;font:15px/1.65 'Yu Gothic UI',Meiryo,sans-serif}
+main{max-width:1210px;padding:32px 4% 48px;margin:auto}a{color:#116559;text-underline-offset:4px}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3.4vw,36px)}h2{font-size:21px}h3{font-size:17px}small,.sub{font-size:13px;color:#526473}
+header,nav,.row,.tools,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}
+header b{font-size:12px;letter-spacing:.13em;color:#1b7364}
+header i,.disc{display:inline-block;border-radius:50%;height:12px;width:12px;background:#ec725d;margin-right:5px}header i+i,.disc.k{background:#4599d0}
+.hero{margin:18px 0;background:#16353f;color:white;border-radius:20px;padding:20px 24px;display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:24px}
+.hero p{color:#d2e3e6;margin-top:5px}.hero h2{font-size:23px}.hero small{color:#b8d8d5}.hero .num{font-size:35px;font-weight:700;margin-right:4px}.hero div+div.row{gap:20px}
+button,input,select{font:inherit;color:inherit;border:1px solid #bfccc9;border-radius:9px;background:white;padding:8px 11px;max-width:100%;min-width:0}
+button,select,summary{cursor:pointer}button:hover{border-color:#147361;background:#e4f5f0}button.active,#play{color:white;background:#126555;border-color:#126555}button:disabled{opacity:.4;cursor:default}
+nav{gap:6px;margin:18px 0}nav button{font-weight:600}#controls{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}#q{flex:1;min-width:155px}label{display:flex;gap:6px;align-items:center}
+input[type=checkbox]{accent-color:#126555;width:17px;height:17px}input[type=range]{padding:0;accent-color:#126555;width:112px}
+.box{border:1px solid #dce2df;background:#fff;border-radius:16px;padding:19px;margin:13px 0}
+.cols,.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cards{grid-template-columns:repeat(auto-fit,minmax(min(294px,100%),1fr));margin-top:14px}
+.cols .box{margin:0}.line{display:grid;grid-template-columns:6.3em 1fr 55px;align-items:center;gap:7px;font-size:14px;margin:5px 0}
+.track{background:#edf1f1;border-radius:4px;height:13px;overflow:hidden}.fill{display:block;height:100%;background:#128372;border-radius:4px}.fill.alt{background:#687894}
+.metric{margin-top:12px;padding-top:12px;border-top:1px solid #ebefed}.metric strong{font-size:14px}
+.table{overflow:auto;max-height:590px;border-radius:10px;border:1px solid #dde6e1;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:9px 10px;border-bottom:1px solid #e5eae7;text-align:right;white-space:nowrap}th{font-weight:600;color:#36575d;position:sticky;top:0;background:#edf4f0;z-index:1}
+td:first-child,th:first-child{text-align:left;white-space:normal;min-width:125px}td:first-child{font-weight:600}tbody tr:hover{background:#f1f8f6}
+.card{display:flex;flex-direction:column;gap:9px;padding:15px;border:1px solid #dbe4df;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.card .row button{font-size:13px;padding:4px 10px}.chip{font-size:13px;padding:2px 8px;border-radius:6px;color:#106254;background:#e3f3ee}
+.disc{width:25px;height:25px;color:#fff;margin:0;text-align:center;font-weight:bold;font-size:13px;line-height:25px;background:#d54c32}
+.disc.k{background:#257eb1}.disc.rest{background:#edf1f1;color:#607a85}.drums{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.legend .disc{width:12px;height:12px}.legend{font-size:13px}.drums .pipe{margin:0 2px;color:#708e93}
+details{margin-top:7px;border-top:1px solid #e3eae7;padding-top:7px}summary{font-size:14px;color:#166654}details p{font-size:13px;margin:6px 0}
+footer{font-size:13px;margin-top:26px;color:#526473}footer a{display:inline-block;margin-right:12px}#pager{justify-content:center;margin:18px auto}
+[hidden]{display:none!important}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #df971c;outline-offset:2px}
+@media(max-width:740px){main{padding:18px 3% 38px}.hero,.cols{grid-template-columns:1fr;gap:12px}.box,.hero{padding:14px}.hero .num{font-size:28px}.hero h2,h2{font-size:18px}.tools{gap:7px}#q{flex-basis:100%}button,input,select{font-size:14px}.line{grid-template-columns:5.3em 1fr 50px}}
+</style>
+</head>
+<body><main>
+<header><div><b><i></i><i></i> audio2tja　/　配置の比較</b><h1>太鼓譜面の配置辞典</h1></div></header>
+<div class="hero"><div><h2>同じ長さの複合を、どう使い分けるか</h2><p>配色と入り方、前後の間隔、反復を参考譜面から集計。短い型は指定したBPMで試聴できます。</p></div>
+<div class="row"><div><span class="num">@@oni@@</span>曲<br><small>おにあり</small></div><div><span class="num">@@edit@@</span>曲<br><small>裏あり・分岐@@branched@@曲</small></div><div><span class="num">@@missing@@</span>曲<br><small>裏なし</small></div><div><span class="num">@@courses@@</span>譜面<br><small>5コース合計</small></div></div></div>
+<nav id="nav"><button data-page="compare" class="active">参考と比較譜面の違い</button><button data-page="patterns">配置を探す</button><button data-page="songs">@@total@@曲の内訳</button><button data-page="pairs">表と裏の違い</button></nav>
+<div class="tools" id="updates"><button id="freshSongs">追加@@new@@曲を表示</button><button id="freshPatterns">初登場の配置を聴く</button><small id="diff"></small></div>
+<div id="choice" class="tools" style="margin-top:12px"><b>対象</b><select id="course" aria-label="コース"><option value="Oni">おに・@@oni@@曲</option><option value="Edit">裏おに・分岐なし@@plain@@曲</option></select>
+<select id="level" aria-label="レベル"></select><small id="pop"></small></div>
+<section id="compare">
+<div class="box"><div class="row"><h2>16分3打の配色</h2><button id="five">比較譜面のおにで未使用の型を探す</button></div><p class="sub">長い複合の途中を切り出さず、独立した3打の塊だけを合算。2グループで曲の長さやBPMは異なります。</p>
+<div class="legend"><span class="disc"></span> 面 <span class="disc k"></span> 縁</div>
+<div id="triples"></div></div>
+<div id="metrics" class="cols"></div>
+<div class="box"><h2>読み取りのヒント</h2>
+<p>同じコースと★で比較すると、2拍の種類数が近くても、4拍の反復率や3打の配色には差があります。まず一度聴いて覚えられる動きを選び、音が変わった場所で語尾を変えてみてください。</p>
+<p class="sub">2拍の種類数は、各譜面の有効な2拍区間から重複なく40区間を抽出したときの期待値。4拍の反復は直前64拍以内の一致です。中央値は条件を満たす譜面のみで計算し、該当なしは「—」と表示します。</p></div>
+</section>
+<section id="patterns" hidden>
+<div id="controls"><select id="kind" aria-label="型の分類"></select><select id="sub" aria-label="音価"><option value="">全音価</option><option value="16">16分</option><option value="12">12分</option><option value="24">24分</option><option value="32">32分</option><option value="48">48分</option></select>
+<select id="size" aria-label="打数"></select><input id="q" type="search" aria-label="型や曲名を検索" placeholder="カカド、DDK、曲名など">
+<select id="min" aria-label="使用曲数"><option value="1">1曲以上</option><option value="2">2曲以上</option><option value="3">3曲以上</option><option value="5">5曲以上</option></select>
+<select id="edition" aria-label="追加曲との関係"><option value="all">全項目</option><option value="added">追加曲に登場</option><option value="debut">今回初登場</option></select>
+<label><input type="checkbox" id="missing">比較譜面で未使用</label><button id="clear">リセット</button></div>
+<div class="box"><div class="row"><b id="matches"></b><label>試聴BPM<input type="range" min="70" max="240" value="150" id="bpm"><b id="tempo">150</b></label></div>
+<p class="sub" id="hint"></p><p class="sub">点は休符の目盛り、縦線は拍の境界です。試聴音は単純な合成打音です。出典の音源は再生しません。</p><div id="cards" class="cards"></div>
+<div class="tools" id="pager"><button id="back">前へ</button><span id="page"></span><button id="next">次へ</button></div></div>
+</section>
+<section id="songs" hidden><div class="box"><div class="row"><h2>収録コース</h2><div class="tools"><label><input type="checkbox" id="newOnly">追加曲のみ</label><select id="filter"><option value="all">全曲</option><option value="absent">裏なし</option><option value="present">裏あり</option></select></div></div>
+<p class="sub">各コースを ★ / 判定音符数 で表示。未収録は「—」。分岐譜面の共通部は各経路に含めます。</p><div id="inventory"></div></div>
+<div class="box"><div class="row"><h2>曲ごとの配置</h2><select id="type"><option value="Oni">おに</option><option value="Edit">裏おに</option><option value="Hard">むずかしい</option><option value="Normal">ふつう</option><option value="Easy">かんたん</option></select></div>
+<div id="bySong"></div></div></section>
+<section id="pairs" hidden><div class="box"><h2>両方ある曲だけを比較</h2>
+<p>共通打点は前後10ミリ秒以内で1対1に照合。保持率の分母は表の全打点、同色率の分母は共通打点です。</p>
+<div id="paired"></div><h3 style="margin-top:16px">分岐のある裏おに</h3><p class="sub">経路ごとに表と比較し、分岐のない裏@@plain@@曲の集計には含めていません。</p><div id="branched"></div>
+</div></section>
+<footer><a href="data/songs.csv">曲一覧</a><a href="data/courses.csv">全譜面の指標</a><a href="data/by-star.csv">★別集計</a><a href="data/vocabulary.csv">配置辞典CSV</a><a href="data/pairs.csv">表裏比較</a><a href="data/matched.csv">近いBPM・★の比較</a><a href="data/knowledge.json">JSON</a>
+<p>参考フォルダの実測値です。公式の難易度基準ではありません。裏の有無は手元のファイルを基準にしています。</p></footer>
+</main>
+<script>
+'use strict';
+const db=@@DATA@@;
+const $=id=>document.getElementById(id),add=(p,tag,txt='',cl='')=>{const e=document.createElement(tag);e.textContent=txt;if(cl)e.className=cl;p.append(e);return e};
+const fmt=(v,s='')=>v==null?'—':Number(v.toFixed(2))+s;
+const field=(o,k)=>o?.stats?.[k]?.median;
+function opt(el,v,t){const e=add(el,'option',t);e.value=v}
+function table(parent,heads,rows){
+ parent.replaceChildren();const t=add(add(parent,'div','','table'),'table'),head=add(add(t,'thead'),'tr');
+ for(const h of heads)add(head,'th',h);
+ const b=add(t,'tbody');
+ for(const values of rows){const row=add(b,'tr');for(const v of values)add(row,'td',v??'—')}
+}
+function drums(holder,code){
+ const r=add(holder,'div','','drums');
+ for(const v of code)if(v==='|')add(r,'span','│','pipe');else if(v==='/')add(r,'span','　');else if(v!==' ')add(r,'span',v==='D'?'ド':v==='K'?'カ':'·','disc '+(v==='D'?'':v==='K'?'k':'rest'));
+}
+function view(id){
+ for(const b of $('nav').children){b.classList.toggle('active',b.dataset.page===id);$(b.dataset.page).hidden=b.dataset.page!==id}
+ $('choice').hidden=!['compare','patterns'].includes(id);$('level').hidden=id!=='compare';$('pop').hidden=id!=='compare';
+ if(id==='patterns')show();
+}
+for(const b of $('nav').children)b.onclick=()=>view(b.dataset.page);
+function levels(){
+ const s=$('level');s.replaceChildren();opt(s,'','全★');
+ const stars=[...new Set(db.reference.groups.filter(g=>g.course===$('course').value&&g.level).map(g=>g.level))].sort((a,b)=>a-b);
+ stars.forEach(v=>opt(s,v,'★'+v));compare();show();
+}
+function compare(){
+ const c=$('course').value,l=+$('level').value;
+ const group=x=>x.groups.find(g=>g.course===c&&(g.level??0)===l);
+ const a=group(db.reference),b=group(db.v5);
+ $('pop').textContent='参考 '+a.n+'譜面　／　比較譜面 '+(b?.n??0)+'譜面';
+ const heads=['配色','参考の回数','参考の割合','比較譜面の回数','比較譜面の割合'];
+ const code=['DDK','KKD','DDD','KKK','DKD','KDK','DKK','KDD'];
+ const share=(g,k)=>g?.triples?fmt(100*(g.inks[k]??0)/g.triples,'%'):'—';
+ table($('triples'),heads,code.map(k=>[k,a.inks[k]??0,share(a,k),b?(b.inks[k]??0):'—',share(b,k)]));
+ $('triples').querySelectorAll('tbody tr').forEach((r,i)=>{r.cells[0].textContent='';drums(r.cells[0],code[i])});
+ const holder=$('metrics');holder.replaceChildren();
+ for(const [title,cols] of [
+ ['リズムと反復',['rhythm_40','color_40','repeat_rhythm_pct','repeat_color_pct','tail_change_pct']],
+ ['複合と大音符',['sixteenth_pct','triple_upbeat_pct','triple_resolve_pct','big_pct','big_echo_pct']]]){
+  const box=add(holder,'div','','box');add(box,'h3',title+'　／　譜面ごとの中央値');
+  for(const k of cols){
+   const row=add(box,'div','','metric');add(row,'strong',db.fields[k].replace('%',''));
+   const isRate=k.endsWith('_pct');
+   for(const [x,label] of [[a,'参考'],[b,'比較譜面']]){
+    const v=field(x,k),line=add(row,'div','','line');add(line,'span',label+'　n='+ (x?.stats[k]?.n??0));
+    const bar=add(add(line,'div','','track'),'span','','fill'+(label==='比較譜面'?' alt':''));
+    bar.style.width=100*(v??0)/(isRate?100:40)+'%';add(line,'b',fmt(v,isRate?'%':''));
+   }
+  }
+ }
+}
+const hints={run:'独立した2〜9打を集計。割合は同じ音価・打数での配色の割合です。',length:'同じ音価の塊を打数別に集計。長い複合は分割して数えません。',cell:'小節頭から1拍または2拍ごとに区切った配置。長い小節は分割し、空の区間と連打中は除外しています。',link:'16分の塊と単音を、8分間隔でつなぐ形。割合の分母は左の打数が同じ接続。両側9打以下で、色は代表例です。',long:'16分5打以上を、同じ色が続く打数で表示。例の2-2-1は同色2打、別色2打、元の色1打です。',accent:'大音符の色と拍の位置。前後の間隔は連打の始点や終点を含みます。',roll:'連打・大連打・風船・くす玉の内訳。',return:'直前64拍と比較し、4拍の同型反復を優先して分類。割合は分類できた反復例に占める比率です。',switch:'連続する3打で12・16・24分の間隔が直接切り替わるところ。'};
+for(const key of Object.keys(hints))opt($('kind'),key,db.groups[key]);
+let page=0,ac,playing=[];
+function listen(row,button){
+ try{
+  ac??=new AudioContext();ac.resume();for(const o of playing){try{o.stop()}catch{}}playing=[];
+  const step=60/+$('bpm').value;
+  const codes=row.group==='cell'?row.colors:row.key;
+  const times=row.group==='cell'?row.ticks.map(v=>v/row.ticks_per_beat):[...codes].map((_,i)=>i*4/row.step);
+  const startTime=ac.currentTime+.06;
+  times.forEach((at,i)=>{
+   const t=startTime+step*at,low=codes[i]==='D';
+   for(const f of low?[182,330]:[825,1250]){
+    const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(low?f*.6:f*.96,t+.07);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(low?.18:.095,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+(low?.15:.085));o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.16);playing.push(o)
+   }
+  });
+  button.textContent='再生中';setTimeout(()=>button.textContent='▶ 試聴',220+1000*step*times.at(-1));
+ }catch{button.textContent='音声を確認'}
+}
+function sizes(){
+ const kind=$('kind').value;
+ $('sub').hidden=!['run','length'].includes(kind);$('size').hidden=!['run','cell'].includes(kind);
+ $('size').replaceChildren();opt($('size'),'','すべての長さ');
+ for(const n of kind==='cell'?[1,2]:[2,3,4,5,6,7,8,9])opt($('size'),n,n+(kind==='cell'?'拍':'打'))
+}
+const normal=x=>x.normalize('NFKC').toUpperCase().replace(/\s/g,'').replaceAll('ど','ド').replaceAll('か','カ');
+function show(reset=true){
+ if(reset)page=0;
+ const kind=$('kind').value, sub=$('sub').hidden?0:+$('sub').value, size=$('size').hidden?0:+$('size').value;
+ const q=normal($('q').value);
+ const data=db.patterns.filter(d=>d.group===kind&&d.course===$('course').value&&d.songs>=+$('min').value&&(!sub||sub===d.step)&&(!size||size===d.length)&&(!$('missing').checked||d.generated===0)&&($('edition').value==='all'||($('edition').value==='added'?d.added_total>0:d.debut))&&normal([d.key,d.jp,d.kind,...Object.keys(d.counts)].join(' ')).includes(q));
+ const n=data.length; $('matches').textContent=n+'件　／　'+db.groups[kind];$('hint').textContent=hints[kind];
+ const dst=$('cards');dst.replaceChildren();
+ if(!n)add(dst,'p','該当する型がありません。条件を変更してください。');
+ for(const r of data.slice(page*12,page*12+12)){
+  const a=add(dst,'article','','card'),bar=add(a,'div','','row');
+  add(bar,'span',[(r.group==='run'||r.group==='length')?r.step+'分':'',r.group==='run'?r.length+'打':'',r.group==='link'?r.key+'打':'',r.kind].filter(Boolean).join('　'),'chip');
+  if(kind==='cell'||kind==='run'){
+   const b=add(bar,'button','▶ 試聴');b.onclick=()=>listen(r,b);drums(a,r.key);
+   if(kind==='cell')add(a,'small','1拍を'+r.key.split('|')[0].length+'分割');
+  }else add(a,'b',r.jp);
+  add(a,'b',r.total+'回 ・ '+r.songs+'曲で使用');
+  if(r.added_total)add(a,'small',(r.debut?'今回初登場　':'')+'追加分 '+r.added_total+'回・'+r.added_songs+'曲');
+  add(a,'small','参考 '+fmt(r.share,'%')+'（'+r.total+'/'+r.base+'）　比較譜面 '+(r.generated_base?fmt(r.v5_share,'%')+'（'+r.generated+'/'+r.generated_base+'）':'母数なし'));
+  if(r.onset||r.landing)add(a,'p','入り　'+(r.onset||'—')+'　着地　'+(r.landing||'—'));
+  if(r.left)add(a,'small','直前 '+r.left+'　直後 '+r.right+'　小節またぎ '+fmt(r.cross,'%'));
+  if(r.before_s!=null||r.after_s!=null)add(a,'small','直前 '+fmt(r.before_s,'秒')+'　直後 '+fmt(r.after_s,'秒'));
+  if(r.duration_s!=null)add(a,'small','長さの中央値 '+fmt(r.duration_s,'秒'));
+  if(r.median_distance_beats!=null)add(a,'small','再登場までの中央値 '+r.median_distance_beats+'拍');
+  const det=add(a,'details');add(det,'summary','出典と内訳');
+  r.examples.forEach(e=>add(det,'p',e));if(r.added_example&&!r.examples.some(e=>e.startsWith(r.added_example)))add(det,'p','追加例　'+r.added_example);add(det,'p',Object.entries(r.levels).map(([k,v])=>'★'+k+'　'+v+'回').join(' / '));
+  add(det,'p',Object.entries(r.counts).map(([k,v])=>k+' × '+v).join('、'));
+  add(det,'small','ゴーゴー内 '+fmt(r.gogo,'%')+(r.reverse!=null?'　逆手入り '+fmt(r.reverse,'%'):''));
+ }
+ $('page').textContent=(n?page+1:0)+' / '+Math.ceil(n/12);$('back').disabled=!page;$('next').disabled=(page+1)*12>=n;
+}
+function reset(){ $('edition').value='all';$('q').value='';$('sub').value='';$('kind').value='run';$('missing').checked=false;$('min').value=1;sizes();show() }
+$('five').onclick=()=>{reset();$('sub').value=16;$('min').value=3;$('missing').checked=true;$('course').value='Oni';levels();view('patterns')};
+$('clear').onclick=reset;$('back').onclick=()=>{page--;show(false);$('controls').scrollIntoView()};$('next').onclick=()=>{page++;show(false);$('controls').scrollIntoView()};
+$('bpm').oninput=()=>$('tempo').textContent=$('bpm').value;
+$('kind').onchange=()=>{sizes();show()};for(const id of ['size','sub','min','q','missing','edition'])$(id).oninput=()=>show();
+$('course').onchange=levels;$('level').onchange=compare;
+function inventory(){
+ const filter=$('filter').value;const rows=db.reference.inventory.filter(r=>(!$('newOnly').checked||r.added)&&(filter==='all'||r.available===(filter==='present')));
+ table($('inventory'),['曲名','裏','かんたん','ふつう','むずかしい','おに','裏おに'],rows.map(r=>{
+ const parts=db.reference.stats.filter(s=>s.title===r.title);
+ return [(r.added?'＋ ':'')+r.title,r.available?'あり':'なし',...['Easy','Normal','Hard','Oni','Edit'].map(c=>parts.filter(x=>x.course===c).map(x=>(x.route?x.route+' ':'')+'★'+x.level+' / '+x.notes).join('　')||'—')]
+ }));
+ table($('bySong'),['曲名','★','平均打/秒','16分2打','3打','5打','最長16分','12分の塊','24分の塊','大音符','4拍配色再現'],db.reference.stats.filter(s=>s.course===$('type').value&&rows.some(r=>r.title===s.title)).map(s=>[s.title+(s.route?'・'+s.route:''),s.level,fmt(s.density),s.pair16,s.triple16,s.five16,s.max16,s.n12,s.n24,s.big,fmt(s.repeat_color_pct,'%')]));
+}
+for(const id of ['paired','branched']){
+ table($(id),['曲名','★ 表→裏','表','裏','共通','表のみ','裏のみ','保持率','同色率','大小変更'],db.reference.pairs.filter(r=>!!r.route===(id==='branched')).map(r=>[r.title+(r.route?'・'+r.route:''),r.oni_star+' → '+r.edit_star,r.oni,r.edit,r.shared,r.only_oni,r.only_edit,fmt(r.kept_pct,'%'),fmt(r.same_color_pct,'%'),r.changed_size]))
+}
+$('filter').onchange=inventory;$('type').onchange=inventory;inventory();sizes();levels();
+$('newOnly').onchange=inventory;
+$('freshSongs').onclick=()=>{$('newOnly').checked=true;$('filter').value='all';inventory();view('songs')};
+$('freshPatterns').onclick=()=>{reset();$('edition').value='debut';view('patterns')};
+const added=db.reference.inventory.filter(s=>s.added);
+$('updates').hidden=!added.length;
+$('diff').textContent='追加 '+added.reduce((n,s)=>n+Object.keys(s.courses).length,0)+'譜面　／　初登場 '+db.patterns.filter(x=>x.debut).length+'項目（表裏・分類別）';
+if(location.hash==='#added')$('freshSongs').click();
+if(location.hash==='#debut')$('freshPatterns').click();
+if(location.hash==='#missing')$('five').click();
+if(['#patterns','#songs','#pairs'].includes(location.hash))view(location.hash.slice(1));
+</script>
+</body></html>

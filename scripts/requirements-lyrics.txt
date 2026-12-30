@@ -1,0 +1,2 @@
+# Optional. A separate Python environment is supported via TJA_WHISPER_PYTHON.
+faster-whisper==1.2.1

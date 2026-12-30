@@ -1,0 +1,4 @@
+# Optional CPU inference, tested on Windows x64 (Python 3.13).
+-r requirements.txt
+torch==2.6.0
+torchaudio==2.6.0

@@ -1,0 +1,4 @@
+interface:
+  display_name: "音源から太鼓譜面を作成"
+  short_description: "音源をパート別に解析し、運手と緩急を比べておに・裏を作る"
+  default_prompt: "$audio-to-tja を使って、おに・裏おにを作り、同じサビで主役の音と手順がどう変わるかを確認してください。"
