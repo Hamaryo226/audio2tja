@@ -23,7 +23,7 @@ def signature(path):
 
 def chip_map(chart, course):
     # TaikoDive's nChipNumber includes 0, roll endpoints and all preceding courses.
-    data = revisions.rows_of(chart, training=False)
+    data = revisions.rows_of(chart, training=False, include_padding=True)
     if course not in data:
         raise ValueError("譜面にコースがありません")
     ix = 0
@@ -133,7 +133,7 @@ def rating(chart, course, values):
         raise ValueError("解析後に譜面が変更されています")
     # Ratings can be added to generated charts even when they contain tempo changes.
     rows = revisions.rows_of(chart, training=False).get(course, [])
-    if len(rows) < len(data["bars"]):
+    if len(rows) != len(data["bars"]):
         raise ValueError("小節数またはコースが違います")
     bars = []
     events = {}

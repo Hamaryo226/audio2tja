@@ -35,7 +35,7 @@ FIELDS = (
 TASKS = ("presence", "surface", "size")
 
 
-def rows_of(path, *, training=True):
+def rows_of(path, *, training=True, include_padding=False):
     text = path.read_text("cp932")
     if re.search(r"(?im)^#(?:DELAY|BRANCH)", text) or (
         training and re.search(r"(?im)^#(?:MEASURE|BPMCHANGE)", text)
@@ -51,11 +51,12 @@ def rows_of(path, *, training=True):
             or section.count("#END") != 1
         ):
             raise ValueError("生成したコースを指定してください")
-        lines = [
-            r.strip()
-            for r in section.split("#START")[1].split("#END")[0].splitlines()
-            if r.strip() and not r.strip().startswith("#")
-        ]
+        body = [r.strip() for r in section.split("#START")[1].split("#END")[0].splitlines() if r.strip()]
+        # chart_text appends a sentinel for the engine after a terminal gogo.
+        # It has a chip index but no corresponding analyzed measure.
+        if not include_padding and body[-2:] == ["#GOGOEND", "0,"] and "#GOGOSTART" in body:
+            body.pop()
+        lines = [r for r in body if not r.startswith("#")]
         rows = [r[:-1] for r in lines]
         if (
             not rows

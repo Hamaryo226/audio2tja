@@ -20,6 +20,7 @@ import listening
 import phrase_color
 import phrases
 import reference_source
+import revisions
 import timbre
 import variety
 from analysis import Features, FPS
@@ -247,6 +248,21 @@ class Upgrade(unittest.TestCase):
         with self.assertRaises(ValueError):
             ab.create(self.root / "out", folders=(self.root / "a", self.root / "a"))
         self.assertFalse((self.root / "out").exists())
+
+    def test_terminal_gogo_is_not_a_ninth_bar_but_still_counts_for_replay(self):
+        song(self.src)
+        d = self.make("end", ranges=[(5, 8)], review=True)
+        path = self.root / "end" / "chart.tja"
+        rows = revisions.rows_of(path)
+        padded = revisions.rows_of(path, include_padding=True)
+        self.assertEqual(len(d["bars"]), 8)
+        self.assertEqual(len(rows["Edit"]), 8)
+        self.assertEqual(padded["Edit"], rows["Edit"] + ["0"])
+        self.assertEqual(len(coach.rating(path, "Edit", [3] * 7)["detail"]["bars"]), 8)
+        self.assertEqual(len(compare.load(path.parent)[1]["Edit"]), 8)
+        opening = "".join(rows["Edit"])
+        first = next(i for i, ch in enumerate(opening) if ch in "1234")
+        self.assertEqual(min(coach.chip_map(path, "Edit")), sum(map(len, padded["Oni"])) + first)
 
     def test_guard_rejects_more_difficult_local_peak(self):
         def plan(n):
