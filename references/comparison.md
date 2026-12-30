@@ -29,9 +29,28 @@ python scripts/ab.py --from-folders output/A output/B -o output/listen
 - `courses.<course>.evidence` は判定音符1打ごとの小節、枠、時刻、色、推定した音の種類、主役、強さ、調整理由。小節は1始まり、枠は0始まり。`offset_ms` は検出した発音から譜面の打点を引いたミリ秒で、正なら発音が後。対応する発音がないときは空欄。連打類の始点と終端は `sustain_evidence` に記録する。
 - `bridges` はグリッド上の発音検出に直接対応しなかった打点数。分離した楽器や歌が支持するものも含む。`alignment.weak` はその中でパートの根拠も弱い候補。`alignment.unselected` は強い発音を検出したが採用しなかった位置。休符や別パートの場合がある。再生して判断する。
 - `arrangement.blocks` は4・8・16小節の反復、違う語尾、導入や展開を示す。端数の区間は短くなる。`phrase_breaths` は音楽が落ち着く語尾で任意の打点予算を減らした候補。実際に打点を変更した履歴は `timing_edits` に記録する。
-- 補助統計を使う4拍子・★6以上では、フレーズの打点を組み直した案と、従来の打点計画を優先した案を両方評価するため、配置の計算量は増える。`arrangement.rhythm_comparison` の `choice` に採用案、`reasons` に保護区間や負荷の制約が残る。どちらにも同じ音源特徴と仕上げを適用する。
+- 補助統計を使う4拍子のおに・裏おに★6以上では、フレーズの打点を組み直した案と、従来の打点計画を優先した案を両方評価する。どちらにも同じ音源特徴と仕上げを適用する。配置の計算量は増える。
 - `knowledge.phrase_color.instrument_changes` は楽器の強い対比に基づく配色変更。`variations` は4〜9打の同じ型が異なる楽曲フレーズに現れたときの弱い内部音の変更。明確な反復や強い打点は維持する。
 - `difficulty_estimate` は平均密度、最密4秒、最長16分、16分間隔率、複合率から、同じコースで最も近い参考★を推定する。`range` はスコアが近い候補の幅。少数標本・候補の競合・参考からの乖離には `uncertain` が付く。指定した★の自動変更はしない。
+
+## 音取りをどこで採用したか
+
+~~~sh
+python scripts/generate.py song.ogg --levels 8,9 --rhythm-policy whole --review -o output/whole
+python scripts/generate.py song.ogg --levels 8,9 --rhythm-policy auto --cache require --review -o output/auto
+python scripts/compare.py output/whole output/auto -o output/rhythm.csv
+python scripts/ab.py --from-folders output/whole output/auto -o output/listen-rhythm
+~~~
+
+`whole` は曲単位の判定で終了する。既定の `auto` は再構成案を曲全体で見送った場合だけ、コース別に小節内の差分を検討する。比較対象外の曲では、この指定で打点は変わらない。試聴画面の「音取りの選択」で、採用した打点や見送った小節の前後に移動できる。ここで鳴るのは出力した譜面の音。変更前と聴き比べる場合は A/B を使う。
+
+`analysis.json` の `arrangement.rhythm_comparison` を次の順に読む。
+
+1. `whole_choice` は再構成案（`proposed`）か従来案（`stable`）。おに・裏おにを一緒に生成するときは、片方の負荷超過でも全曲採用を見送る。`reasons` に保護小節の欠落（`protected`）、最も忙しい2秒の同手移動増加（`peak`）、交互打ち・利き手始動の負荷増加が0.004を超えた場合（`alternate`・`lead`）、総合コスト増加が0.25を超えた場合（`score`）をすべて記録する。
+2. `stable`・`proposed`・`final` は曲単位のコスト。補助打×0.35、裏付けの弱い打点×1、未採用の強い発音×0.22、両運手の速い同手移動×0.05を合計する。低い方が良い。`courses` の各差は再構成案から従来案を引いた値。`changed_bars` は配色なども含み、`timing_bars` は通常音符と大音符の打点時刻を比較する。
+3. 最終の `choice` が `hybrid` なら部分採用あり。`local.Oni` または `local.Edit` の `accepted` に小節（1始まり）、追加・削除した位置（`added`・`removed`、0始まり）、発音の根拠と改善量が残る。近い打点の移動はまとめて判定し、同じ小節で複数件採ることもある。`skipped` は見送り箇所、`rejected` は理由別の件数。比較CSVの `recovered_bars` はコース別、判定とコストは曲単位なので二重に数えない。
+
+部分採用では共通打点の配色を保ち、発音とのずれが24ミリ秒以内の追加や、発音とパートの裏付けがともに弱い補助打の休符化を検討する。保護小節、反復する入り、大音符と連打、他コースと共通の打点の削除には制限がある。変更を重ねるたび、元の譜面と比べて速い同手移動が新たな位置に生じないか、1・2・4秒の負荷、最長の16分、休みなく叩く時間、ドドカ・カドカ・カカカの回数を調べる。判定は運手の推定に基づくため、体感は試聴や演奏で確かめる。
 
 ## 好みを学ばせる
 

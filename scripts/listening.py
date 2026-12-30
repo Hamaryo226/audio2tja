@@ -261,39 +261,73 @@ def fit(notes, proof, roles):
     return match / max(1, len(notes))
 
 
+def course_cost(s):
+    """Keep the original full-song costs on a common scale for diagnostics."""
+    return dict(
+        bridges=0.35 * s["bridges"],
+        weak=float(s["alignment"]["weak"]),
+        missed=0.22 * s["alignment"]["missed"],
+        moves=0.05 * sum(sum(hand["rapid_moves"]) for hand in s["sticking"].values()),
+    )
+
+
+def peak(stats):
+    return (
+        ((stats.get("knowledge") or {}).get("phrase_color") or {})
+        .get("peaks", {})
+        .get("after", {})
+        .get("moves", {})
+        .get("2", 0)
+    )
+
+
 def compare(stable, proposed):
     """Use the same performances for both plans, keeping the exported courses together."""
     costs = [0.0, 0.0]
     issues = []
+    breakdown = {}
     for course in ("Oni", "Edit"):
         if course not in stable:
             continue
         a, b = (plan[course][2] for plan in (stable, proposed))
-        for j, s in enumerate((a, b)):
-            counts = s["alignment"]
-            costs[j] += s["bridges"] * 0.35 + counts["weak"] + counts["missed"] * 0.22
-            costs[j] += sum(sum(hand["rapid_moves"]) for hand in s["sticking"].values()) * 0.05
+        terms = [course_cost(s) for s in (a, b)]
+        for j, t in enumerate(terms):
+            costs[j] += sum(t.values())
+
+        def timing(row):
+            return tuple(k * 48 // len(row) for k, c in enumerate(row) if c in "1234")
+
+        pairs = list(zip(stable[course][0], proposed[course][0], strict=True))
+        breakdown[course] = dict(
+            cost_delta={k: round(terms[1][k] - terms[0][k], 4) for k in terms[0]},
+            pressure_delta={
+                k: round(b["sticking"][k]["pressure"] - a["sticking"][k]["pressure"], 6)
+                for k in ("alternate", "lead")
+            },
+            peak_delta=peak(b) - peak(a),
+            changed_bars=sum(x != y for x, y in pairs),
+            timing_bars=sum(timing(x) != timing(y) for x, y in pairs),
+        )
         if set((a.get("knowledge") or {}).get("kept_bars", [])) - set(
             (b.get("knowledge") or {}).get("kept_bars", [])
         ):
             issues.append(course + " protected")
 
-        def peak(stats):
-            return (
-                ((stats.get("knowledge") or {}).get("phrase_color") or {})
-                .get("peaks", {})
-                .get("after", {})
-                .get("moves", {})
-                .get("2", 0)
-            )
-
         if peak(b) > peak(a):
             issues.append(course + " peak")
         for key in ("alternate", "lead"):
-            if b["sticking"][key]["pressure"] > a["sticking"][key]["pressure"] + 0.004:
+            if breakdown[course]["pressure_delta"][key] > 0.004:
                 issues.append(course + " " + key)
+    # The weights are exact hundredths. Keep an inclusive 0.25 tolerance even
+    # when the two binary floating-point sums lie on opposite sides of it.
+    if round(costs[1] - costs[0], 6) > 0.25:
+        issues.append("score")
+    choice = "stable" if issues else "proposed"
     return dict(
-        choice="stable" if issues or costs[1] > costs[0] + 0.25 else "proposed",
+        choice=choice,
+        whole_choice=choice,
+        courses=breakdown,
+        final=round(costs[int(choice == "proposed")], 3),
         reasons=issues,
         stable=round(costs[0], 3),
         proposed=round(costs[1], 3),

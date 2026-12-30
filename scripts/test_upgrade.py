@@ -77,6 +77,20 @@ class Upgrade(unittest.TestCase):
             **options,
         )
 
+    def test_whole_rhythm_policy_is_reproducible_and_cache_independent(self):
+        a = self.make("baseline", rhythm_policy="whole")
+        verdict = a["arrangement"]["rhythm_comparison"]
+        self.assertEqual(verdict["choice"], verdict["whole_choice"])
+        self.assertNotIn("local", verdict)
+        b = self.make("hybrid", rhythm_policy="auto", cache="require", review=True)
+        self.assertEqual(b["arrangement"]["rhythm_comparison"]["whole_choice"], verdict["choice"])
+        self.assertIn("rhythmReview", (self.root / "hybrid/review.html").read_text("utf8"))
+        for row in compare.compare(self.root / "baseline", self.root / "hybrid", self.root / "test.csv"):
+            self.assertTrue(row["same_features"])
+            self.assertIn("B_recovered_bars", row)
+        with self.assertRaises(ValueError):
+            self.make("badpolicy", rhythm_policy="invalid")
+
     def test_cache_hit_matches_fresh_and_can_change_grid(self):
         a = self.make("a", bpm=150)
         with patch.object(audio_cache, "extract", side_effect=AssertionError):

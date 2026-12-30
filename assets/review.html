@@ -36,6 +36,9 @@ audio{width:100%;height:42px;margin:10px 0}.metrics{gap:9px 22px;margin-top:12px
 #proofPanel[hidden]{display:none}
 #proofPanel .tools{margin:12px 0}
 #proofPanel select{max-width:100%}
+#rhythmPanel[hidden],#rhythmTools[hidden]{display:none}
+#rhythmTools{margin:12px 0 0;gap:8px}#rhythmLabel{color:#14675a}
+#rhythmList{max-width:100%}#rhythmWhy{margin-top:6px;color:#3f5864}
 #proofDetail{font-size:14px;padding:9px 13px;background:#ecf5f1;border-radius:8px;margin-top:10px}
 </style>
 <main>
@@ -57,6 +60,11 @@ audio{width:100%;height:42px;margin:10px 0}.metrics{gap:9px 22px;margin-top:12px
 <label>表示間隔 <input id="zoom" type="range" min="200" max="760" value="430" step="10"></label>
 <label><input type="checkbox" id="loop"> 区間リピート</label>
 </div></section>
+<section id="rhythmPanel" hidden>
+<div class="bar"><h2>音取りの選択</h2><b id="rhythmLabel"></b></div>
+<p id="rhythmWhy"></p><small id="rhythmCost"></small>
+<div class="tools" id="rhythmTools"><select id="rhythmList" aria-label="採用・見送りの箇所"></select><button id="hearRhythm">前後を聴く</button></div>
+</section>
 <section id="proofPanel" hidden>
 <div class="bar"><h2>音取りの根拠</h2><strong id="estimate"></strong></div>
 <small id="proofCount"></small>
@@ -219,6 +227,34 @@ function jump(label,i){
  if(!i)return;const j=data.phrases.findIndex(p=>p.first<=i&&i<=p.last);
  if(j>=0)button('jump',label+'　'+i+'小節',()=>section(j,i));
 }
+function rhythmReview(){
+ const r=data.rhythm,course=cname(),details=r?.courses?.[course];
+ $('rhythmPanel').hidden=!details;if(!details)return;
+ const {accepted=[],skipped=[]}=r.local?.[course]||{};
+ const why={score:'総合コスト',peak:'2秒の最多移動',alternate:'交互打ち',lead:'利き手始動',protected:'保護区間',
+  grid:'分割の違い',special:'大音符・連打',sustain:'連打区間',shared:'共通打点',density:'密度の変化',rest:'休みの確保',
+  accent:'強い発音',boundary:'小節頭',unsupported:'音の裏付け不足',weak_addition:'弱い追加音',
+  thinning:'休符化の根拠不足',support:'発音の改善が小さい',spacing:'大音符・連打との間隔',run:'複合の偏り',
+  peak_1:'1秒の集中',peak_2:'2秒の集中',peak_4:'4秒の集中',peak_effort:'局所負荷',sustained:'高負荷の継続',empty:'音符数不足'};
+ const reasons=r.reasons.map(value=>{const parts=value.split(' ');return (parts.length>1?tr(parts[0])+'の':'')+(why[parts.at(-1)]||value)});
+ const label=r.choice==='proposed'?'再構成案を全曲採用':accepted.length?'一部採用・'+new Set(accepted.map(x=>x.bar)).size+'小節':'従来案を維持';
+ text('rhythmLabel',label);
+ text('rhythmWhy',reasons.length?'全曲採用を見送った理由　'+reasons.join('、'):'全曲の比較結果から再構成案を選択しました。');
+ text('rhythmCost','総合コスト（低いほど良好）　従来 '+r.stable+'　再構成 '+r.proposed+'　最終 '+r.final);
+ const sel=$('rhythmList');sel.replaceChildren();
+ const slots=xs=>xs.map(k=>k+1).join('・')+'枠目';
+ for(const x of accepted){
+  const change=[x.added.length?'追加 '+slots(x.added):'',x.removed.length?'休符 '+slots(x.removed):''].filter(Boolean).join('　');
+  sel.add(new Option('採用　'+x.bar+'小節　'+change,x.bar))
+ }
+ for(const x of skipped)sel.add(new Option('見送り　'+x.bar+'小節　'+(why[x.reason]||x.reason),x.bar));
+ $('rhythmTools').hidden=!sel.options.length;
+ $('hearRhythm').onclick=()=>{
+  const i=Number(sel.value);if(!i)return;
+  range=[Math.max(0,start(i)-.55),Math.min(data.seconds,start(i+1)+.5)];
+  partStop=range[1];locate(i,i);go(range[0]);play();
+ };
+}
 function proofReview(s){
  const panel=$('proofPanel'),type=$('proofType'),slot=$('proofSlot');
  panel.hidden=!s.evidence?.length;if(panel.hidden)return;
@@ -234,7 +270,7 @@ function proofReview(s){
   const bar=item.bar,b=data.blocks.find(x=>x.first<=bar&&bar<=x.last);
   const parts=[labels[item.source]||tr(item.source),'強さ '+item.strength.toFixed(2)];
   const reason={attack:'発音に対応',accent:'大音符',support:'間をつなぐ打点',strong_attack:'発音を再選択',instrument_changes:'楽器別の配色',variations:'複合の変化',return:'反復',hands:'交互打ちの調整',peaks:'難所の調整',sustain:'連打類の始点',release:'連打類の終端',ddk:'ドドカ調整',kkk:'カカカ調整',kdk:'カドカ調整'};
-  if(item.reason)parts.push(reason[item.reason]||item.reason);
+  if(item.reason)parts.push(item.reason==='reconstructed'?'再構成案から部分採用':reason[item.reason]||item.reason);
   if(item.role)parts.push('主役 '+tr(item.role));
   if(item.offset_ms!=null)parts.push('発音 − 打点 '+item.offset_ms+'ms');
   if(item.protected)parts.push('保護区間');
@@ -372,7 +408,7 @@ function load(){
  text('warning',data.warnings.join('　'));
  const scores=s.arrangements.scores;
  text('scores',scores?Object.entries({...scores,combined:s.arrangements.combined}).map(([k,v])=>tr(k)+' '+v.toFixed(3)).join('　'):'');
- proofReview(s);peakReview(s);colorReview(s);feedback();positions[cname()]??={};text('status','');
+ rhythmReview();proofReview(s);peakReview(s);colorReview(s);feedback();positions[cname()]??={};text('status','');
  for(const k of data.questions)inputs[k].value=positions[cname()][k]||'';
  $('mix').disabled=!current.track;if(!current.track)$('mix').checked=false;
  source();spacing()

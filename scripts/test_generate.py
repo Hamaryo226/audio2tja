@@ -2,6 +2,7 @@
 
 import csv
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -1750,6 +1751,7 @@ class Tests(unittest.TestCase):
                     "off",
                     *args,
                 ],
+                env={**os.environ, "AUDIO2TJA_HOME": str(self.root / "state")},
                 check=True,
                 stdout=subprocess.PIPE,
             )

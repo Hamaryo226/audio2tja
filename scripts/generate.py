@@ -20,6 +20,7 @@ import numpy as np
 import preference
 import reference_source
 import listening
+import rhythm
 import song_library
 import regions
 import soundfile as sf
@@ -218,6 +219,7 @@ def generate(
     reference_dir=None,
     collection="auto",
     cache="auto",
+    rhythm_policy="auto",
 ):
     path = Path(path).resolve(strict=True)
     if not path.is_file():
@@ -235,6 +237,8 @@ def generate(
         raise ValueError("歌唱解析の指定が不正です")
     if candidates not in (3, 6):
         raise ValueError("候補数は3または6で指定してください")
+    if rhythm_policy not in ("auto", "whole"):
+        raise ValueError("音取りの選択方式が不正です")
     if edit_style not in direction.EDIT_STYLES or (
         edit_style != "auto"
         and course not in ("pair", "Edit")
@@ -304,6 +308,7 @@ def generate(
                 reference_dir,
                 collection,
                 cache,
+                rhythm_policy,
             )
     settings = reference_source.resolve(knowledge, reference_dir, player, collection)
     audio, rate = decode(path)
@@ -350,6 +355,8 @@ def generate(
         feedback=regions.for_audio(settings.regions, path, bars, meter, targets),
     )
 
+    contexts = {}
+
     def arrange(grid_bars, replan):
         plan = {}
         charts = arrange_all(
@@ -366,6 +373,7 @@ def generate(
             edit_style,
             similarities,
             replan=replan,
+            final_context=contexts if not replan else None,
             **shared,
         )
         return charts, plan
@@ -380,7 +388,10 @@ def generate(
     if unchanged_bars is not None:
         stable, other = arrange(unchanged_bars, False)
         verdict = listening.compare(stable, charts)
+        verdict["policy"] = rhythm_policy
         if verdict["choice"] == "stable":
+            if rhythm_policy == "auto":
+                rhythm.combine(stable, charts, contexts, unchanged_bars, typical, similarities, verdict)
             charts, plan, bars = stable, other, unchanged_bars
         plan["rhythm_comparison"] = verdict
     if course == "pair":
@@ -677,6 +688,12 @@ def main():
     arg.add_argument("--candidates", type=int, choices=(3, 6), default=6)
     arg.add_argument("--review", action="store_true", help="Write a local interactive chart inspector")
     arg.add_argument(
+        "--rhythm-policy",
+        choices=("auto", "whole"),
+        default="auto",
+        help="Rescue supported local differences or choose only a whole-song plan",
+    )
+    arg.add_argument(
         "--cache", choices=audio_cache.MODES, default="auto", help="Local feature cache policy"
     )
     arg.add_argument("--bpm", type=float, help="Override automatic tempo with a fixed BPM")
@@ -738,6 +755,7 @@ def main():
             candidates=args.candidates,
             review=args.review,
             cache=args.cache,
+            rhythm_policy=args.rhythm_policy,
         )
         if args.audio.is_dir():
             if args.title is not None:
@@ -749,6 +767,9 @@ def main():
         arg.error(str(exc))
     print((dest / "chart.tja").resolve())
     print(f"Audio cache {info['audio_cache']['status']}")
+    rhythm_info = info["arrangement"].get("rhythm_comparison")
+    if rhythm_info:
+        print("Rhythm", rhythm_info["choice"], " / ".join(rhythm_info["reasons"]))
     kb = info["knowledge"]
     if "collection" in kb:
         print("Collection", kb["collection"]["mode"], kb["collection"].get("charts", 0))

@@ -536,6 +536,7 @@ def arrange_all(
     library=None,
     feedback=None,
     replan=True,
+    final_context=None,
 ):
     hot = np.array([any(a <= i < b for a, b in ranges) for i in range(len(bars))])
     sustains, occupied = find_rolls(f, bars, hot)
@@ -948,28 +949,44 @@ def arrange_all(
                     if (i - 1, k * bars[i - 1].division // divisions[i - 1]) in events
                 }
             )
-        stats.update(
-            statistics(events, previous, meter, bars, stats["level"], stats.pop("target"), rolls)
-        )
-        stats.update(phrasing.diagnostics(events, bars, meter))
-        stats["difficulty_estimate"] = estimate(name, stats, bpm)
-        if name in ("Oni", "Edit"):
-            stats["sticking"] = hands.compare(events, bars, meter)
-            stats["downbeat_don_pct"] = refine.downbeat_share(events)
-            stats["without_rest"] = expression.real_time(events, bars, rolls)
-            stats["workload"] = workload(events, bars, meter, stats)
-            stats["vocabulary"] = vocabulary(events, bars, meter)
-            stats["connections"] = director.transitions(events, bars, meter)
-            stats["visual"] = director.visual(events, bars, meter)
-            if name == "Edit":
-                stats["oni_only"] = len(previous.keys() - events.keys())
-                stats["edit_only"] = len(events.keys() - previous.keys())
-        stats["continuous"] = sections.continuous(events, bars, meter)
-        stats["paired_long_pct"] = phrasing.paired_long_pct(events, bars, meter)
-        stats["bridges"] = sum(k not in bars[i].hits for i, k in events)
+        target = stats.pop("target")
+        measure(name, stats, events, previous, meter, bars, bpm, target, rolls)
+        if final_context is not None and guide and guide.population_weight:
+            final_context[name] = FinalCourse(proof, voices, protected, marked, target, rolls)
         stats["local_tuplets"] = [
             [i + 1, beat + 1] for i, beat, course, _, _ in changes if name == course
         ]
         stats["balloons"] = len(balloons)
         previous = events
     return result
+
+
+@dataclass
+class FinalCourse:
+    proof: listening.Evidence
+    voices: list
+    protected: set
+    marked: set
+    target: dict
+    rolls: list
+
+
+def measure(name, stats, events, previous, meter, bars, bpm, target, rolls):
+    """Compute all final metrics on the same grid, including any recovered attacks."""
+    stats.update(statistics(events, previous, meter, bars, stats["level"], target, rolls))
+    stats.update(phrasing.diagnostics(events, bars, meter))
+    stats["difficulty_estimate"] = estimate(name, stats, bpm)
+    if name in ("Oni", "Edit"):
+        stats["sticking"] = hands.compare(events, bars, meter)
+        stats["downbeat_don_pct"] = refine.downbeat_share(events)
+        stats["without_rest"] = expression.real_time(events, bars, rolls)
+        stats["workload"] = workload(events, bars, meter, stats)
+        stats["vocabulary"] = vocabulary(events, bars, meter)
+        stats["connections"] = director.transitions(events, bars, meter)
+        stats["visual"] = director.visual(events, bars, meter)
+        if name == "Edit":
+            stats["oni_only"] = len(previous.keys() - events.keys())
+            stats["edit_only"] = len(events.keys() - previous.keys())
+    stats["continuous"] = sections.continuous(events, bars, meter)
+    stats["paired_long_pct"] = phrasing.paired_long_pct(events, bars, meter)
+    stats["bridges"] = sum(k not in bars[i].hits for i, k in events)

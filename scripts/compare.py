@@ -55,6 +55,14 @@ def records(left, right, legacy=False):
         }
         for name, info in (("A", a), ("B", b)):
             st = info["courses"][c]
+            decision = info["arrangement"].get("rhythm_comparison", {})
+            local = decision.get("local", {}).get(c, {})
+            row[name + "_rhythm"] = decision.get("choice")
+            row[name + "_whole_reasons"] = " / ".join(decision.get("reasons", []))
+            row[name + "_recovered_bars"] = " ".join(
+                map(str, sorted({r["bar"] for r in local.get("accepted", [])}))
+            )
+            row[name + "_timing_cost"] = decision.get("final")
             peak = (
                 ((st.get("knowledge") or {}).get("phrase_color") or {}).get("peaks", {}).get("after", {})
             )
