@@ -33,6 +33,10 @@ audio{width:100%;height:42px;margin:10px 0}.metrics{gap:9px 22px;margin-top:12px
 #peakGraph .former{display:flex;align-items:end;background:#e9a565;width:100%}
 #peakGraph .now{width:100%;background:#258172}
 #peakStamp{color:#1e524e;font-weight:600}
+#proofPanel[hidden]{display:none}
+#proofPanel .tools{margin:12px 0}
+#proofPanel select{max-width:100%}
+#proofDetail{font-size:14px;padding:9px 13px;background:#ecf5f1;border-radius:8px;margin-top:10px}
 </style>
 <main>
 <header><div><small>audio2tja　/　譜面の試聴</small><h1 id="title"></h1></div><select id="course" aria-label="難易度"></select></header>
@@ -53,6 +57,13 @@ audio{width:100%;height:42px;margin:10px 0}.metrics{gap:9px 22px;margin-top:12px
 <label>表示間隔 <input id="zoom" type="range" min="200" max="760" value="430" step="10"></label>
 <label><input type="checkbox" id="loop"> 区間リピート</label>
 </div></section>
+<section id="proofPanel" hidden>
+<div class="bar"><h2>音取りの根拠</h2><strong id="estimate"></strong></div>
+<small id="proofCount"></small>
+<div class="tools"><select id="proofType" aria-label="打点の種類"><option value="all">全判定音符</option><option value="weak">補助打を確認</option><option value="late">ずれの大きい打点</option><option value="missed">未採用の強い発音</option><option value="big">大音符</option><option value="roll">連打・風船の始点と終端</option></select>
+<select id="proofSlot" aria-label="音符を選択"></select><button id="proofListen">前後を聴く</button></div>
+<div id="proofDetail"></div><small>楽器と難易度は推定です。未採用の発音には、意図した休みや他のパートも含まれます。</small>
+</section>
 <section id="peakPanel" hidden>
 <div class="bar"><h2>局所的な難所</h2><small>交互打ちで同じ手が270ms未満に面と縁を移動した回数</small></div>
 <div id="peakNumbers"></div>
@@ -208,6 +219,42 @@ function jump(label,i){
  if(!i)return;const j=data.phrases.findIndex(p=>p.first<=i&&i<=p.last);
  if(j>=0)button('jump',label+'　'+i+'小節',()=>section(j,i));
 }
+function proofReview(s){
+ const panel=$('proofPanel'),type=$('proofType'),slot=$('proofSlot');
+ panel.hidden=!s.evidence?.length;if(panel.hidden)return;
+ const labels={kick:'キック',snare:'スネア',hat:'ハイハット',crash:'シンバル',tom:'タム',pluck:'弦の立ち上がり',bass_attack:'ベース',bridge:'補助打',mix:'原音の発音',melody:'音程変化',percussive:'打楽器成分',harmonic:'持続音成分'};
+ const forms={opening:'提示',develop:'展開',return:'反復',answer:'語尾の変化'};
+ const level=s.difficulty_estimate,notes=s.evidence;
+ text('estimate','推定 ★'+level.level+(level.uncertain?'（候補 ★'+level.range.join('〜')+'・参考値）':'')+'　指定 ★'+s.level);
+ text('proofCount',notes.length+'打　補助打候補 '+s.alignment.weak+'打　未採用の強い発音 '+s.alignment.missed+'か所');
+ let subset=[];
+ function show(){
+  const item=subset[slot.selectedIndex];$('proofListen').disabled=!item;
+  if(!item){text('proofDetail','該当する打点はありません');return}
+  const bar=item.bar,b=data.blocks.find(x=>x.first<=bar&&bar<=x.last);
+  const parts=[labels[item.source]||tr(item.source),'強さ '+item.strength.toFixed(2)];
+  const reason={attack:'発音に対応',accent:'大音符',support:'間をつなぐ打点',strong_attack:'発音を再選択',instrument_changes:'楽器別の配色',variations:'複合の変化',return:'反復',hands:'交互打ちの調整',peaks:'難所の調整',sustain:'連打類の始点',release:'連打類の終端',ddk:'ドドカ調整',kkk:'カカカ調整',kdk:'カドカ調整'};
+  if(item.reason)parts.push(reason[item.reason]||item.reason);
+  if(item.role)parts.push('主役 '+tr(item.role));
+  if(item.offset_ms!=null)parts.push('発音 − 打点 '+item.offset_ms+'ms');
+  if(item.protected)parts.push('保護区間');
+  if(b)parts.push(b.first+'〜'+b.last+'小節 '+forms[b.kind]+(b.source?'（'+b.source+'小節から）':''));
+  text('proofDetail',parts.join('　'));
+ }
+ type.onchange=()=>{
+  const f=type.value;
+  subset=f==='missed'?s.alignment.unselected:f==='roll'?s.sustain_evidence:notes.filter(n=>f==='all'||f==='weak'&&n.source==='bridge'||f==='late'&&Math.abs(n.offset_ms)>24||f==='big'&&'34'.includes(n.code));
+  slot.replaceChildren();
+  subset.forEach((p,i)=>slot.add(new Option(p.bar+'小節 '+(p.slot+1)+'枠目　'+(['','ド','カ','大ドン','大カッ','連打','大連打','風船','終端','くす玉'][p.code]||'未採用'),i)));show();
+ };
+ slot.onchange=show;
+ $('proofListen').onclick=()=>{
+  const p=subset[slot.selectedIndex];if(!p)return;
+  const b=data.bars[p.bar-1],t=p.time??b.start+60*data.meter*p.slot/b.slots/b.bpm;
+  range=[Math.max(0,t-1.1),Math.min(data.seconds,t+1.2)];partStop=range[1];locate(p.bar,p.bar);go(range[0]);play()
+ };
+ type.value='all';type.onchange();
+}
 function peakReview(s){
  const report=s.phrase_color?.peaks;
  $('peakPanel').hidden=!report?.clips?.length;
@@ -277,6 +324,8 @@ function colorReview(s){
   const flip=ink==='1'?'ド → カ':'カ → ド';
   picks.push({bar,label:bar+'小節　難所の調整 '+flip+'　（'+(k+1)+'枠目）'});
  }
+ for(const x of info?.instrument_changes||[])picks.push({bar:x.bar,label:x.bar+'小節　楽器の強調 '+(x.old==='1'?'ド → カ':'カ → ド')+'（'+(x.slot+1)+'枠目）'});
+ for(const x of info?.variations||[])picks.push({bar:x.bar,label:x.bar+'小節　複合の変化（'+(x.slot+1)+'枠目）'});
  for(const r of info?.returns||[])picks.push({...r,label:r.bar+'小節　'+(r.beats===4?'4拍':'前半2拍')+'を'+r.source+'小節と統一'});
  $('colorReview').hidden=!picks.length;
  if(!picks.length)return;
@@ -323,7 +372,7 @@ function load(){
  text('warning',data.warnings.join('　'));
  const scores=s.arrangements.scores;
  text('scores',scores?Object.entries({...scores,combined:s.arrangements.combined}).map(([k,v])=>tr(k)+' '+v.toFixed(3)).join('　'):'');
- peakReview(s);colorReview(s);feedback();positions[cname()]??={};text('status','');
+ proofReview(s);peakReview(s);colorReview(s);feedback();positions[cname()]??={};text('status','');
  for(const k of data.questions)inputs[k].value=positions[cname()][k]||'';
  $('mix').disabled=!current.track;if(!current.track)$('mix').checked=false;
  source();spacing()

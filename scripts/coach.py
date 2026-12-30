@@ -9,6 +9,7 @@ import math
 import numpy as np
 import revisions
 import nuance
+import duels
 
 QUESTIONS = ("sync", "colors", "patterns", "chorus", "challenge", "again")
 METRICS = ("density", "variety", "changes", "accents", "rush", "vocals")
@@ -169,6 +170,7 @@ def rating(chart, course, values):
 def profile(records):
     # Only explicit likes influence the profile. Personal-best misses are diagnostic.
     out = {}
+    pairwise = duels.fit(records)
     records = nuance.merge(records)
     for r in records:
         keys = set(r["ratings"])
@@ -220,6 +222,8 @@ def profile(records):
         out.setdefault(course, {}).update(
             samples=len(weights), bias=np.clip(shift * 2, -0.35, 0.35).round(6).tolist()
         )
+    for course, settings in pairwise.items():
+        out.setdefault(course, dict(samples=0, bias=[0.0] * len(METRICS)))["duels"] = settings
     return out
 
 
@@ -252,7 +256,7 @@ def main():
         for p in args.fit:
             group = json.loads(p.read_text("utf-8-sig"))
             records.extend(group if isinstance(group, list) else [group])
-        records = nuance.merge(records)
+        records = nuance.merge(records) + duels.merge(records)
         result = profile(records)
         if not result:
             ap.error("主観評価が必要です")

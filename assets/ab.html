@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';media-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>audio2tja ｜ 区間の聴き比べ</title>
+<style>
+*{box-sizing:border-box}body{max-width:980px;margin:32px auto;padding:0 18px;background:#f4f3ee;color:#193342;font:16px/1.6 "Yu Gothic UI",Meiryo,sans-serif}
+small,p{color:#52666d}h1,h2,p{margin:0 0 10px}h1{font-size:29px}h2{font-size:18px}section{background:white;border:1px solid #dae2df;padding:19px;border-radius:14px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}button,input,select{font:inherit;border:1px solid #bdcfca;border-radius:8px;padding:7px 11px;color:inherit;background:#fafbf9;max-width:100%}button,select{cursor:pointer}button:hover{background:#e0eeec}button.on,#save{background:#105e52;color:white}button:disabled{opacity:.5;cursor:default}input{width:82px}audio{width:100%;margin-top:6px}
+#rows{overflow:auto;max-height:300px}.lane{min-width:510px;padding:8px 0;border-bottom:1px solid #e3e8e7}.measure{display:flex;align-items:center;gap:8px;padding:3px 0}.measure b{width:70px;font-size:13px}.strip{background:repeating-linear-gradient(90deg,#24404d 0,#24404d calc(var(--beat) - 1px),#82939a calc(var(--beat) - 1px),#82939a var(--beat));position:relative;height:34px;flex:1;border-radius:5px}.strip i{position:absolute;top:50%;transform:translate(-50%,-50%);text-align:center;font:bold 11px/20px sans-serif;width:20px;border-radius:50%;background:#ff8d6a;color:#182e3a}.strip .rim{background:#66d5ff}.strip .big{width:28px;line-height:28px}.strip .roll{background:#ffcf68}#msg{color:#105e52}li{margin-bottom:5px}li button{margin-left:12px;padding:2px 7px}
+</style>
+<main><small>AUDIO2TJA　/　フレーズ比較</small><h1 id="title"></h1>
+<section><div class="row"><select id="course" aria-label="コース"></select><select id="change" aria-label="変更した小節"></select></div>
+<div class="row"><label>開始 <input id="first" type="number" min="1"></label><label>終了 <input id="last" type="number" min="1"></label><small>小節（最大16小節）</small></div>
+<div id="rows"></div>
+<div class="row"><button id="A">A を聴く</button><button id="B">B を聴く</button><button id="stop">停止</button><label><input id="loop" type="checkbox" style="width:auto"> 繰り返す</label><select id="speed" aria-label="再生速度"><option value="1">等速</option><option value=".75">0.75倍</option><option value=".5">0.5倍</option></select></div>
+<audio controls preload="auto" id="sound"></audio><small>同じ開始位置から再生します。橙は面、青は縁、黄は連打類と終端です。</small></section>
+<section><h2>この区間の好み</h2>
+<p>観点を選んで投票してください。選び直すと同じ区間・観点の投票を置き換えます。「同じ」は学習の重みを付けません。</p>
+<div class="row"><select id="axis" aria-label="評価の観点"><option value="overall">総合</option><option value="sync">音合わせ・拾いすぎや抜け</option><option value="color">面と縁</option><option value="rest">間と休み</option><option value="complex">複合と入り方</option><option value="repeat">反復の自然さ</option><option value="big">大音符</option><option value="difficulty">難所の負荷</option></select>
+<button id="likeA">A が好き</button><button id="likeB">B が好き</button><button id="tie">同じ</button></div>
+<div id="msg" role="status"></div><ul id="votes"></ul><button id="save" disabled>評価をJSONで保存</button></section></main>
+<script>
+'use strict';
+const data=@@DATA@@;
+const $=id=>document.getElementById(id),sound=$('sound'),votes=new Map(),n=data.starts.length-1;
+const course=()=>$('course').value, chart=()=>data.courses[course()];
+const add=(parent,tag,text)=>{let el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+const name=c=>c==='Edit'?'裏おに':'おに';
+$('title').textContent=data.title;
+for(const c in data.courses)$('course').add(new Option(name(c)+' ★'+data.courses[c].level,c));
+let seq=0,end=0,seek=0;
+function stop(){seq++;sound.pause();sound.onloadedmetadata=null;end=0;for(const id of ['A','B'])$(id).classList.remove('on')}
+function selection(){
+ const a=Number($('first').value),b=Number($('last').value);
+ if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||b>n||a>b||b-a>=16){$('msg').textContent='範囲を確認してください。';return}
+ return [a,b];
+}
+function show(){
+ stop();$('rows').replaceChildren();$('msg').textContent='';
+ const range=selection();if(!range)return;
+ for(let i=range[0];i<=range[1];i++){
+  const lane=add($('rows'),'div','');lane.className='lane';
+  for(const side of ['A','B']){
+   const line=add(lane,'div','');line.className='measure';add(line,'b',i+'小節 '+side);
+   const strip=add(line,'div','');strip.className='strip';strip.style.setProperty('--beat',(100/data.meter)+'%');
+   const row=chart()[side].rows[i-1];
+   [...row].forEach((x,k)=>{if(x==='0')return;
+    const hit=add(strip,'i','1234'.includes(x)?('13'.includes(x)?'ド':'カ'):x==='8'?'終':'連');
+    hit.className=('24'.includes(x)?'rim ':x>'4'?'roll ':'')+('34'.includes(x)?'big':'');
+    hit.style.left=(100*k/row.length)+'%';
+   })
+  }
+ }
+}
+function jump(){
+ const bar=Number($('change').value);
+ $('first').value=Math.max(1,bar-1);$('last').value=Math.min(n,bar+1);show();
+}
+function setup(){
+ $('change').replaceChildren();for(const bar of chart().changed)$('change').add(new Option('差がある小節　'+bar,bar));jump()
+}
+function listen(side){
+ stop();const range=selection();if(!range)return;
+ const ticket=seq;$(side).classList.add('on');
+ seek=Math.max(0,data.starts[range[0]-1]);end=data.starts[range[1]];
+ sound.onloadedmetadata=()=>{if(seq!==ticket)return;sound.currentTime=seek;sound.playbackRate=+$('speed').value};
+ sound.src=chart()[side].track;sound.currentTime=seek;
+ sound.play().catch(e=>{if(seq===ticket&&e.name!=='AbortError')$('msg').textContent='音源を再生できません。フォルダ内の試聴音源を確認してください。'});
+}
+function step(){if(end&&!sound.paused&&sound.currentTime>=end){if($('loop').checked)sound.currentTime=seek;else stop()}requestAnimationFrame(step)}
+sound.onended=()=>{if(end&&$('loop').checked){sound.currentTime=seek;sound.play().catch(()=>{})}};
+function showVotes(){
+ $('votes').replaceChildren();
+ for(const [id,r]of votes){const item=add($('votes'),'li',name(r.course)+' '+r.first+'〜'+r.last+'小節　'+[...$('axis').options].find(o=>o.value===r.axis).text+'　'+(r.choice==='tie'?'同じ':r.choice));
+ add(item,'button','削除').onclick=()=>{votes.delete(id);showVotes()}}
+ $('save').disabled=!votes.size;
+}
+function vote(choice){
+ const range=selection();if(!range)return;
+ const [first,last]=range,axis=$('axis').value;
+ if(!chart().changed.some(i=>i>=first&&i<=last)){$('msg').textContent='同じ配置の区間です。差のある小節を含めてください。';return}
+ const mean=side=>{const xs=chart()[side].features.slice(first-1,last);return xs[0].map((_,i)=>Number((xs.reduce((s,r)=>s+r[i],0)/xs.length).toFixed(6)))};
+ const section=data.hot.some(([a,b])=>first>=a&&first<=b)?'chorus':first===1?'intro':'body';
+ votes.set([course(),first,last,axis].join('-'),{version:1,kind:'duel',course:course(),first,last,axis,choice,a:data.a,b:data.b,left:mean('A'),right:mean('B'),section});
+ $('msg').textContent='記録しました。終了前にJSONを保存してください。';showVotes();
+}
+$('save').onclick=()=>{const link=document.createElement('a');link.download='duels-'+data.a.slice(0,10)+'-'+data.b.slice(0,10)+'.json';link.href=URL.createObjectURL(new Blob([JSON.stringify([...votes.values()],null,2)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)};
+$('course').onchange=setup;$('change').onchange=jump;$('first').oninput=$('last').oninput=show;
+$('A').onclick=()=>listen('A');$('B').onclick=()=>listen('B');$('stop').onclick=stop;
+$('speed').onchange=()=>sound.playbackRate=+$('speed').value;
+$('likeA').onclick=()=>vote('A');$('likeB').onclick=()=>vote('B');$('tie').onclick=()=>vote('tie');
+setup();step();
+</script></html>

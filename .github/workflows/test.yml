@@ -1,0 +1,22 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - run: python -m pip install -r requirements.txt
+      - run: python -B -X utf8 -m unittest discover -s scripts
+      - run: python -B -X utf8 -m unittest discover -s scripts/catalog
+      - run: python -B -X utf8 examples/demo.py

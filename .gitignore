@@ -18,6 +18,9 @@ analysis.json
 summary.csv
 review.html
 !assets/review.html
+ab.html
+!assets/ab.html
+comparison.csv
 local.json
 rating*.json
 ratings*.json

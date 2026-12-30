@@ -5,12 +5,15 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 import direction
+import duels
 import director
 import regions
 import nuance
 import coach
 import expression
 import hands
+import listening
+import phrases
 import motifs
 import phrase_color
 import numpy as np
@@ -22,7 +25,7 @@ import selection
 import stems
 import vocal
 from analysis import FPS
-from difficulty import profile, statistics, vocabulary, workload
+from difficulty import estimate, profile, statistics, vocabulary, workload
 
 
 @dataclass
@@ -532,6 +535,7 @@ def arrange_all(
     candidates=6,
     library=None,
     feedback=None,
+    replan=True,
 ):
     hot = np.array([any(a <= i < b for a, b in ranges) for i in range(len(bars))])
     sustains, occupied = find_rolls(f, bars, hot)
@@ -541,10 +545,12 @@ def arrange_all(
     if similarities is None:
         similarities = motifs.similarity(f, bars, meter)
     returns = motifs.returns(bars, similarities)
+    blocks = phrases.plan(bars, hot, similarities) if meter == 4 else []
     refrains = vocal.returns(f, bars)
     locks = {}
     priors = {}
     chosen_roles = {}
+    proposal_evidence = listening.Evidence(f, bars)
     themes = {}
     result = {}
     previous = {}
@@ -564,6 +570,7 @@ def arrange_all(
         plan["edit_style"] = mode
     if report is not None:
         report.update(plan)
+        report["blocks"] = blocks
         report["learned_preferences"] = weights is not None and meter == 4
         report["quiet_edges"] = [[i + 1, k] for i, k in sorted(edges)]
         report["uncertain_attacks"] = [[i + 1, k] for i, k in sorted(uncertain)]
@@ -608,6 +615,7 @@ def arrange_all(
         echoes = []
         pitch_cues = {}
         theme = None
+        eased = []
         themes[name] = set()
         landings = []
         locks[name] = set()
@@ -662,8 +670,14 @@ def arrange_all(
                 priors[name] = guide
                 guide.mark((feedback or {}).get(name, {}))
                 guide.tune(target, rolls, bars)
+                if guide.population_weight and replan:
+                    target["proof"] = proposal_evidence
                 course_links = guide.echoes(course_links, bars, similarities, roles, hot)
+                if guide.population_weight and replan:
+                    course_links = phrases.connect(course_links, blocks, bars, roles, similarities)
+                    budgets, eased = phrases.breath(bars, blocks, hot, budgets, lower, roles, endurance)
             target["player_detail"] = nuance.settings(player, name)
+            target["duels"] = duels.settings(player, name)
             target["player_hot"] = hot
             if target["player_detail"]:
                 target["big"] *= 1 + 0.2 * target["player_detail"]["quantity"]
@@ -849,6 +863,7 @@ def arrange_all(
             sustains=rolls,
             roll_changes=responses,
             recovery=pauses,
+            phrase_breaths=eased,
             rest_review=rest_review,
             part_answers=answers,
             pickups=[i for i in joins if (i - 1, bars[i - 1].division - 1) in events],
@@ -880,18 +895,33 @@ def arrange_all(
         previous = {key: "1" if c in "13" else "2" for key, c in events.items()}
     divisions = [bar.division for bar in bars]
     changes = phrasing.tuplets(f, bars, meter, result, locks, themes, priors)
+    proof = listening.Evidence(f, bars)
     previous = {}
     for name, (rows, balloons, stats) in result.items():
         stats["softened_accents"] = check_accent_spacing(bars, rows, name)
+        guide = priors.get(name)
+        protected = locks[name] | (set(guide.approved) if guide else set())
+        marked = {(i, k * bars[i].division // divisions[i]) for i, k in themes[name]}
+        voices = chosen_roles.get(name, ["mix"] * len(bars))
+        stats["timing_edits"] = []
         if name in ("Oni", "Edit") and stats["level"] >= 6:
-            marked = {(i, k * bars[i].division // divisions[i]) for i, k in themes[name]}
+            if guide and guide.population_weight:
+                stats["timing_edits"] = proof.adjust(
+                    rows,
+                    hot,
+                    protected,
+                    marked,
+                    previous,
+                    mode == "endurance" if name == "Edit" else style == "drive",
+                    {z - 1 for a, z in spans}
+                    | {part["last"] - 1 for part in blocks if part["kind"] != "return"},
+                )
             stats["movement"] = refine.movement(
                 rows, bars, stats["level"], locks[name], True, f, marked, meter
             )
             stats["link_review"] = director.retry_links(
                 rows, bars, meter, locks[name], marked, stats["level"]
             )
-            guide = priors.get(name)
             if guide and guide.population_weight:
                 phrase_color.resolve(
                     rows,
@@ -907,6 +937,7 @@ def arrange_all(
                     returns,
                     accents=stats["movement"]["contrast_accents"],
                 )
+        proof.annotate(rows, voices, protected, marked, stats)
         rolls = stats.pop("sustains")
         events = {(i, k): c for i, row in enumerate(rows) for k, c in enumerate(row) if c in "1234"}
         for field in ("landing_bars", "restored_bars"):
@@ -921,6 +952,7 @@ def arrange_all(
             statistics(events, previous, meter, bars, stats["level"], stats.pop("target"), rolls)
         )
         stats.update(phrasing.diagnostics(events, bars, meter))
+        stats["difficulty_estimate"] = estimate(name, stats, bpm)
         if name in ("Oni", "Edit"):
             stats["sticking"] = hands.compare(events, bars, meter)
             stats["downbeat_don_pct"] = refine.downbeat_share(events)

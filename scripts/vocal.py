@@ -11,9 +11,7 @@ from scipy import ndimage, signal
 from analysis import FPS
 
 
-def words(audio, rate, mode):
-    # The optional interpreter permits a dedicated CPU ASR environment.
-    python = os.environ.get("TJA_WHISPER_PYTHON", sys.executable)
+def model_folder():
     root = (
         Path(os.getenv("HF_HOME", Path.home() / ".cache" / "huggingface"))
         / "hub"
@@ -24,6 +22,13 @@ def words(audio, rate, mode):
         rev = (root / "refs/main").read_text().strip()
         if rev.isalnum():
             model = str(root / "snapshots" / rev)
+    return model
+
+
+def words(audio, rate, mode):
+    # The optional interpreter permits a dedicated CPU ASR environment.
+    python = os.environ.get("TJA_WHISPER_PYTHON", sys.executable)
+    model = model_folder()
     if not model or not (Path(model) / "model.bin").is_file():
         if mode == "whisper":
             raise RuntimeError("ローカルの音声認識モデルを指定してください")

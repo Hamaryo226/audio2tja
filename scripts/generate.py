@@ -1,6 +1,8 @@
 """Generate an original TaikoDive song folder from one audio file."""
 
 import argparse
+import copy
+import audio_cache
 import csv
 import json
 import shutil
@@ -17,11 +19,12 @@ import inspector
 import numpy as np
 import preference
 import reference_source
+import listening
 import song_library
 import regions
 import soundfile as sf
 import stems
-from analysis import Features, extract, grid, pitch_track
+from analysis import Features
 from arrange import analyze_bars, arrange_all, climaxes
 from difficulty import COURSES, LIMITS, TABLE, plan_levels
 
@@ -214,6 +217,7 @@ def generate(
     knowledge="auto",
     reference_dir=None,
     collection="auto",
+    cache="auto",
 ):
     path = Path(path).resolve(strict=True)
     if not path.is_file():
@@ -299,19 +303,25 @@ def generate(
                 knowledge,
                 reference_dir,
                 collection,
+                cache,
             )
     settings = reference_source.resolve(knowledge, reference_dir, player, collection)
     audio, rate = decode(path)
     if not len(audio):
         raise ValueError("音源にサンプルがありません")
-    f = extract(audio, rate)
-    f.lyrics = lyrics
-    edges, meter = grid(f, bpm, meter, offset)
-    stems.attach(f, audio, rate, separation)
+    f, edges, meter, cache_info = audio_cache.analyze(
+        audio,
+        rate,
+        bpm,
+        meter,
+        offset,
+        separation,
+        lyrics,
+        course in ("Oni", "Edit", "pair", "all"),
+        cache,
+    )
     if lyrics == "whisper" and (f.vocals is None or f.vocals["report"]["method"] != "whisper"):
         raise ValueError("単語の解析にはHDemucsとローカルの音声認識モデルが必要です")
-    if course in ("Oni", "Edit", "pair", "all"):
-        f.pitch = pitch_track(audio, rate)
     mix = Features(f.times, f.strength, f.bands, f.energy, f.duration)
     recovered = stems.add_onsets(f)
     bars, similarities = analyze_bars(f, edges, meter, with_similarity=True)
@@ -329,20 +339,7 @@ def generate(
     sequence = (*COURSES, "Edit") if course in ("pair", "Edit") or "Edit" in (levels or {}) else COURSES
     if course not in ("all", "pair"):
         sequence = sequence[: sequence.index(course) + 1]
-    plan = {}
-    charts = arrange_all(
-        f,
-        bars,
-        meter,
-        gogo,
-        targets,
-        typical,
-        sequence,
-        focus,
-        style,
-        plan,
-        edit_style,
-        similarities,
+    shared = dict(
         mix=mix,
         weights=preference.load(preferences),
         genre=genre,
@@ -352,11 +349,47 @@ def generate(
         library=settings.library,
         feedback=regions.for_audio(settings.regions, path, bars, meter, targets),
     )
+
+    def arrange(grid_bars, replan):
+        plan = {}
+        charts = arrange_all(
+            f,
+            grid_bars,
+            meter,
+            gogo,
+            targets,
+            typical,
+            sequence,
+            focus,
+            style,
+            plan,
+            edit_style,
+            similarities,
+            replan=replan,
+            **shared,
+        )
+        return charts, plan
+
+    compare_rhythm = (
+        meter == 4
+        and getattr(settings.library, "population", None) is not None
+        and any(c in ("Edit", "Oni") and targets[c] >= 6 for c in sequence)
+    )
+    unchanged_bars = copy.deepcopy(bars) if compare_rhythm else None
+    charts, plan = arrange(bars, True)
+    if unchanged_bars is not None:
+        stable, other = arrange(unchanged_bars, False)
+        verdict = listening.compare(stable, charts)
+        if verdict["choice"] == "stable":
+            charts, plan, bars = stable, other, unchanged_bars
+        plan["rhythm_comparison"] = verdict
     if course == "pair":
         charts = {c: charts[c] for c in ("Oni", "Edit")}
     elif course != "all":
         charts = {course: charts[course]}
     warnings = list(settings.warnings)
+    if cache_info["status"] == "unwritable":
+        warnings.append("解析キャッシュを保存できなかったため、今回はメモリ内で処理しました")
     if f.vocals and f.vocals["report"]["method"] == "acoustic-fallback":
         warnings.append("音声認識を利用できず、歌声の強弱から区切りを推定しました")
     if separation == "auto" and f.separation != "demucs":
@@ -400,6 +433,7 @@ def generate(
     info = dict(
         title=title,
         knowledge=settings.report,
+        audio_cache=cache_info,
         instrument_cues=list(instruments.NAMES) if f.details is not None else [],
         separation=f.separation,
         vocal_analysis=f.vocals["report"] if f.vocals else {"method": "off"},
@@ -642,6 +676,9 @@ def main():
     )
     arg.add_argument("--candidates", type=int, choices=(3, 6), default=6)
     arg.add_argument("--review", action="store_true", help="Write a local interactive chart inspector")
+    arg.add_argument(
+        "--cache", choices=audio_cache.MODES, default="auto", help="Local feature cache policy"
+    )
     arg.add_argument("--bpm", type=float, help="Override automatic tempo with a fixed BPM")
     arg.add_argument("--offset", type=float, help="TJA OFFSET in seconds")
     arg.add_argument("--meter", type=int, choices=[3, 4])
@@ -700,6 +737,7 @@ def main():
             collection=args.collection,
             candidates=args.candidates,
             review=args.review,
+            cache=args.cache,
         )
         if args.audio.is_dir():
             if args.title is not None:
@@ -710,6 +748,7 @@ def main():
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         arg.error(str(exc))
     print((dest / "chart.tja").resolve())
+    print(f"Audio cache {info['audio_cache']['status']}")
     kb = info["knowledge"]
     if "collection" in kb:
         print("Collection", kb["collection"]["mode"], kb["collection"].get("charts", 0))
@@ -720,7 +759,11 @@ def main():
         print(f"Edit style {info['arrangement']['edit_style']}")
     print(f"BPM {info['bpm']}  OFFSET {info['offset']}  {info['meter']}/4")
     for name, stats in info["courses"].items():
-        print(f"{name}  Lv.{stats['level']}  {stats['notes']} notes")
+        estimate = stats["difficulty_estimate"]
+        print(
+            f"{name}  Lv.{stats['level']}  {stats['notes']} notes  estimated Lv.{estimate['level']}"
+            + ("?" if estimate["uncertain"] else "")
+        )
     for message in info["warnings"][:8]:
         print(f"Warning: {message}")
 

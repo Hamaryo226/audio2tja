@@ -8,6 +8,8 @@ import coach
 import nuance
 import numpy as np
 import stems
+import listening
+import duels
 
 NAMES = director.DIRECTIONS
 
@@ -147,12 +149,22 @@ def select(
     scores = []
     transitions = []
     groups = []
+    choice_bonuses = []
     for a, b in spans:
         batch = [
             _measure(events, bars, f, meter, roles, prior, target, budget, links, a, b)
             for events in proposals
         ]
         row = [s for s, _ in batch]
+        if target.get("duels"):
+            votes = [
+                duels.bonus(
+                    target["duels"], events, bars, meter, alternatives[j], a, b, target["player_hot"][a]
+                )
+                for j, events in enumerate(proposals)
+            ]
+            choice_bonuses.append(votes)
+            row = [value + vote for value, vote in zip(row, votes)]
         guide = target.get("prior")
         bonuses = []
         if guide:
@@ -171,6 +183,24 @@ def select(
             for j, (_, notes) in enumerate(batch):
                 local = {k: proposals[j][k] for k in notes}
                 row[j] += float(0.35 * (personal @ coach.traits(local, bars, meter, alternatives[j])))
+        if "proof" in target:
+            # Keep a common reference for each phrase. A different part may win
+            # on its own attacks, but not at the expense of either sticking style.
+            incumbent = int(np.argmax(row))
+            proof = target["proof"]
+            support = [
+                listening.fit(notes, proof, alternatives[j]) for j, (_, notes) in enumerate(batch)
+            ]
+            cost = [
+                hands.compare({k: proposals[j][k] for k in notes}, bars, meter)
+                for j, (_, notes) in enumerate(batch)
+            ]
+            for j in range(len(row)):
+                extra = sum(
+                    max(0.0, cost[j][kind]["pressure"] - cost[incumbent][kind]["pressure"])
+                    for kind in cost[j]
+                )
+                row[j] += support[j] - 0.35 * extra
         scores.append(row)
         keys = [k for _, k in batch]
         if groups:
@@ -206,7 +236,8 @@ def select(
             combined=round(float(mixed), 5),
             choice=NAMES[path[0]] if len(set(path)) == 1 else "combined",
             unique=len({tuple(sorted(p.items())) for p in proposals}),
-            personalized=bool(np.any(personal) or target.get("player_detail")),
+            personalized=bool(np.any(personal) or target.get("player_detail") or target.get("duels")),
+            duel_scores=choice_bonuses,
             detail_enabled=bool(target.get("player_detail")),
         )
     selected = {}

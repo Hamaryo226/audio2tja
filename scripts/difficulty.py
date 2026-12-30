@@ -154,6 +154,38 @@ def workload(events, bars, meter, stats):
     )
 
 
+def estimate(name, stats, bpm):
+    """Distance from per-course medians. Never use the assigned star as a predictor."""
+    scores = {}
+    for course, level in TABLE:
+        if course != name:
+            continue
+        ref = profile(name, level, bpm)
+        delta = dict(
+            density=(stats["density"] - ref["density"]) / max(0.60, ref["high"] - ref["low"]),
+            burst=(stats["peak4"] - ref["peak"]) / 1.8,
+            runs=float(np.log2((stats["max16"] + 3) / (ref["run16"] + 3))),
+            fine=(stats["sixteenth_pct"] - ref["sixteenth"]) / 17,
+            mixed=(stats["mixed16_pct"] - ref["mixed"]) / 24,
+        )
+        weights = dict(density=0.46, burst=0.24, runs=0.12, fine=0.10, mixed=0.08)
+        scores[level] = (
+            sum(weights[k] * min(4, abs(x)) for k, x in delta.items()),
+            delta,
+            int(ref["sample"]),
+        )
+    closest = min(scores, key=lambda k: scores[k][0])
+    distance, values, samples = scores[closest]
+    near = [i for i, (d, _, _) in scores.items() if d <= distance + 0.22]
+    return dict(
+        level=closest,
+        range=[min(near), max(near)],
+        sample=samples,
+        uncertain=bool(samples < 20 or len(near) > 1 or distance > 0.9),
+        differences={k: round(float(x), 3) for k, x in values.items()},
+    )
+
+
 def vocabulary(events, bars, meter):
     from collections import Counter
 

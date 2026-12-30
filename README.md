@@ -11,6 +11,7 @@ Generate original TJA drum charts from local audio. Preview hits, inspect diffic
 - BPM、小節頭、音の立ち上がり、サビや反復を推定。音源だけで作譜できます。
 - 既定ではおにと裏おにを1ファイルに出力。難易度や★、歌・ドラム・ベースなどの主役を指定できます。
 - 同じ手が面と縁を素早く行き来する区間を検出。1秒・2秒・4秒の難所を小節別に試聴できます。
+- 発音と音符の時間差や、歌・楽器の手掛かりを1打ずつ表示します。2案の同じ小節を聴き比べ、好みを次の生成に反映できます。
 - 複数の音源の一括処理、Ogg Vorbisへの変換、自分で評価した区間や手直しからの調整に対応します。
 
 ## 導入
@@ -88,6 +89,21 @@ python scripts/generate.py "音源フォルダ" --ogg --review --preview -o outp
 3. 好きな小節や直したい大音符を記録し、評価JSONを保存します。後から [評価の取り込み方](references/studio.md) に沿って個人設定を作れます。
 
 テンポの揺れ、変拍子、弱起、歌と伴奏の重なりは誤認することがあります。必要に応じて `--bpm`、`--meter`、`--offset`、`--gogo` を指定し、別フォルダで比較してください。文字コードの都合で曲名の一部が置換される場合は `--title` を使います。
+
+### 同じ解析結果でA/B評価する
+
+~~~sh
+python -X utf8 scripts/ab.py "曲名.ogg" --levels 8,9 -o output/pair
+~~~
+
+`output/pair/ab.html` を開き、コース、1〜16小節の範囲、評価の観点を選びます。Aは通常案、Bは既定で打楽器を優先した技術寄りの案です。「評価をJSONで保存」でダウンロードしたファイルを使って、次の曲に好みを反映できます。
+
+~~~sh
+python scripts/coach.py --fit "投票.json" --archive output/history.json -o output/player.json
+python scripts/generate.py "次の曲.ogg" --player output/player.json --review --preview -o output/next
+~~~
+
+通常生成では数値化した解析結果をローカルの `~/.audio2tja/audio/` に保存します。保存・再利用を止める場合は `--cache off`、同じ解析が必須なら `--cache require` を指定します。試聴の手掛かり、キャッシュ、比較表、投票の扱いは [比較と個人設定のガイド](references/comparison.md) を参照してください。
 
 ## 仕組み
 

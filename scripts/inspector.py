@@ -26,6 +26,12 @@ def write(folder, info, charts, wave, preview):
                 "sticking",
                 "corrections",
                 "link_review",
+                "difficulty_estimate",
+                "evidence",
+                "sustain_evidence",
+                "alignment",
+                "timing_edits",
+                "phrase_breaths",
             )
         }
         data["phrase_color"] = (stats.get("knowledge") or {}).get("phrase_color")
@@ -42,6 +48,7 @@ def write(folder, info, charts, wave, preview):
         bars=info["bars"],
         meter=info["meter"],
         phrases=info["arrangement"]["phrases"],
+        blocks=info["arrangement"].get("blocks",[]),
         hot=info["gogo_ranges"],
         courses=courses,
         warnings=info["warnings"],

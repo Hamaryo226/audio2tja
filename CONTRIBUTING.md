@@ -21,6 +21,9 @@ python -X utf8 examples/demo.py -o output/demo
 | --- | --- |
 | [scripts/generate.py](scripts/generate.py) | 単曲と一括処理、TJA出力、構造と時刻の再確認 |
 | [scripts/analysis.py](scripts/analysis.py)・[scripts/stems.py](scripts/stems.py) | 発音、BPM、小節頭、音源分離 |
+| [scripts/audio_cache.py](scripts/audio_cache.py)・[scripts/compare.py](scripts/compare.py) | 解析条件の識別と比較表 |
+| [scripts/listening.py](scripts/listening.py)・[scripts/phrases.py](scripts/phrases.py) | 打点ごとの根拠と長いフレーズの再登場 |
+| [scripts/ab.py](scripts/ab.py)・[scripts/duels.py](scripts/duels.py) | 区間ごとの試聴と選好学習 |
 | [scripts/arrange.py](scripts/arrange.py)・[scripts/phrasing.py](scripts/phrasing.py) | 候補の作成と選択、リズムと配色 |
 | [scripts/triple_color.py](scripts/triple_color.py)・[scripts/hand_balance.py](scripts/hand_balance.py)・[scripts/peaks.py](scripts/peaks.py) | 3打の配色と運手、局所的な難所 |
 | [scripts/catalog](scripts/catalog) | 手元のTJAから統計を作る処理 |

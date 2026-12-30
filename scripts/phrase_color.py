@@ -10,6 +10,8 @@ import hand_balance
 import peaks
 import motifs
 import triple_color
+import timbre
+import variety
 import vocal
 
 
@@ -290,6 +292,11 @@ def resolve(
     # Settle recurring calls first. Their equal signatures then travel together
     # through triple scoring, even when one version was clearer than the other.
     result["returns"] = reconcile(score, guide, roles, hot, similarity, returns)
+    if guide.population_weight >= 0.18:
+        score.frozen.update((i - 1, k) for i, k in accents)
+        linked = hand_balance.keep_calls(score, similarity, result["returns"])
+        result["instrument_changes"] = timbre.adjust(score, roles, linked)
+        result["variations"] = variety.develop(score, guide, linked, similarity)
     if course == "Edit":
         reports = triple_color.balance(score, guide, hot, similarity, result["returns"])
         result.update(kdk=reports["212"], kkk=reports["222"])
